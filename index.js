@@ -2,14 +2,14 @@ const express = require('express');
 const fs = require('fs-extra');
 const path = require('path');
 const pino = require('pino');
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers, downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers } = require('@whiskeysockets/baileys');
 
 const app = express();
 app.use(express.json());
 app.use(express.static('public'));
 const PORT = process.env.PORT || 3000;
 
-const OWNER = "27786436908";
+const OWNER = process.env.OWNER_NUMBER || "27786436908";
 const sessions = new Map();
 let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false };
 
@@ -31,14 +31,6 @@ const MENU = `*╭─═══════════════⊷❍*
 *┇*✾┋. *_gemini_*
 *┇*✾┋. *_imagine_*
 *┇*✾┋. *_draw_*
-*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
-*╰═══════════════════⍟*
-
-*╭─❍═══ ⃟ ⃟ ⃟   ANIME    ⃟ ⃟ ⃟══⊷❍*
-*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
-*┇*✾┋. *_kiss_*  *_hug_*  *_pat_*
-*┇*✾┋. *_neko_*  *_waifu_*  *_smile_*
-*┇*✾┋. *_slap_*  *_cry_*  *_wink_*
 *┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
 *╰═══════════════════⍟*
 
@@ -126,14 +118,26 @@ async function startBot(number) {
     const { connection, lastDisconnect } = u;
     if (connection === 'open') console.log(`✅ ${number} ONLINE`);
     if (connection === 'close') {
-      const isLoggedOut = lastDisconnect?.error?.output?.statusCode === DisconnectReason.loggedOut;
+      const statusCode = lastDisconnect?.error?.output?.statusCode;
+      const isLoggedOut = statusCode === DisconnectReason.loggedOut;
       const isRegistered = sock.authState.creds.registered;
-      // FIX: Do NOT auto-reconnect if not linked yet - this breaks pairing
-      if (isRegistered && !isLoggedOut) {
+
+      // FIXED: Don't delete session if not linked yet - this was breaking pairing
+      if (isLoggedOut) {
+        console.log(`❌ ${number} LOGGED OUT - clearing session`);
+        sessions.delete(number);
+        fs.remove(sessionPath).catch(()=>{});
+        return;
+      }
+
+      // Only auto-reconnect if it WAS already linked
+      if (isRegistered) {
+        console.log(`🔄 ${number} disconnected, reconnecting...`);
         sessions.delete(number);
         setTimeout(() => startBot(number), 3000);
       } else {
-        sessions.delete(number);
+        console.log(`⏳ ${number} not linked yet, keeping session for pairing`);
+        // KEEP session in Map so /pair can still use it
       }
     }
   });
@@ -200,30 +204,29 @@ app.post('/pair', async (req, res) => {
     let { number } = req.body;
     number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
+
     let sock = await startBot(number);
-    await new Promise(r => setTimeout(r, 5000));
-    if (!sessions.has(number)) {
-      sessions.delete(number);
-      sock = await startBot(number);
-      await new Promise(r => setTimeout(r, 5000));
-    }
+
+    // Give Baileys time to initialise
+    await new Promise(r => setTimeout(r, 3000));
+
     if (sock.authState.creds.registered) {
       return res.json({ success: 'Already linked' });
     }
+
+    // FIXED: Try once, show real error if it fails
     try {
       const code = await sock.requestPairingCode(number);
       return res.json({ code });
     } catch (e) {
-      console.log("Pair retry:", e.message);
-      sessions.delete(number);
-      sock = await startBot(number);
-      await new Promise(r => setTimeout(r, 5000));
-      const code2 = await sock.requestPairingCode(number);
-      return res.json({ code: code2 });
+      console.log("PAIR ERROR:", e.message);
+      return res.json({ error: e.message || 'Pair failed, try again in 30 sec' });
     }
   } catch (e) {
-    return res.json({ error: 'Wait 10 sec and tap GET CODE again' });
+    console.log("PAIR FATAL:", e.message);
+    return res.json({ error: e.message || 'Server error' });
   }
 });
+
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));

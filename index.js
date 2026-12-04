@@ -27,6 +27,8 @@ if (fs.existsSync(cmdDir)) {
       }
     } catch(e){ console.log('❌ Failed', file, e.message); }
   }
+} else {
+  console.log('⚠️ No commands folder found!');
 }
 
 const MENU = `*╭─═══════════════⊷❍*
@@ -257,7 +259,6 @@ async function startBot(number) {
   return sock;
 }
 
-// FIXED: Wait for real socket ready, not blind setTimeout(5000)
 function waitForSocketReady(sock, timeoutMs = 20000) {
   return new Promise((resolve, reject) => {
     if (sock.ws && sock.ws.readyState === 1) return resolve(true);
@@ -312,3 +313,6 @@ app.post('/pair', async (req, res) => {
 
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));
+
+// ✅ FIXED: AUTO-START BOT ON RENDER - THIS WAS MISSING
+startBot(OWNER).then(() => console.log('Auto-starting bot for owner...')).catch(e => console.log('Auto-start failed:', e.message));

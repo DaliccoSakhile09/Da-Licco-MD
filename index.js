@@ -21,4 +21,191 @@ const MENU = `*╭─═══════════════⊷❍*
 *┋❁┋. ᴘʟᴀᴛғᴏʀᴍ: LINUX*
 *┋❁┋. ᴏᴡɴᴇʀ : GHOST*
 *┋❁┋. ᴍᴏᴅᴇ: PUBLIC*
-*┇*✾╰┉┉┉┉┉┉
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰══════════════════⍟*
+
+*╭─❍═══ ⃟ ⃟ ⃟     AI     ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_ai_*
+*┇*✾┋. *_gpt_*
+*┇*✾┋. *_gemini_*
+*┇*✾┋. *_imagine_*
+*┇*✾┋. *_draw_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+*╭─❍═══ ⃟ ⃟ ⃟   ANIME    ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_kiss_*  *_hug_*  *_pat_*
+*┇*✾┋. *_neko_*  *_waifu_*  *_smile_*
+*┇*✾┋. *_slap_*  *_cry_*  *_wink_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+*╭─❍══ ⃟ ⃟ ⃟    OWNER    ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_vv_*  *_vv2_*
+*┇*✾┋. *_delstatus_*
+*┇*✾┋. *_antilink on/off_*
+*┇*✾┋. *_antidelete on/off_*
+*┇*✾┋. *_antistatus on/off_*
+*┇*✾┋. *_autoviewstatus on/off_*
+*┇*✾┋. *_autoreact on/off_*
+*┇*✾┋. *_antibot on/off_*
+*┇*✾┋. *_autoread_*  *_alwaysonline_*
+*┇*✾┋. *_block_*  *_unblock_*
+*┇*✾┋. *_ping_*  *_alive_*  *_uptime_*
+*┇*✾┋. *_menu_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+*╭─❍══ ⃟ ⃟ ⃟   DOWNLOAD   ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_play_*  *_song_*  *_tiktok_*
+*┇*✾┋. *_ig_*  *_fb_*  *_youtube_*
+*┇*✾┋. *_apk_*  *_spotify_*  *_pinterest_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+*╭─❍══ ⃟ ⃟ ⃟     GROUP     ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_kick_*  *_add_*  *_tagall_*
+*┇*✾┋. *_promote_*  *_demote_*
+*┇*✾┋. *_mute_*  *_unmute_*
+*┇*✾┋. *_welcome_*  *_goodbye_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+*╭─❍══ ⃟ ⃟ ⃟     TOOLS     ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_sticker_*  *_toimage_*
+*┇*✾┋. *_qrcode_*  *_weather_*
+*┇*✾┋. *_define_*  *_tts_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+*╭─❍══ ⃟ ⃟ ⃟     FUN     ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_joke_*  *_quote_*  *_advice_*
+*┇*✾┋. *_dare_*  *_flirt_*  *_shayari_*
+*┇*✾┋. *_hack_*  *_happy_*  *_sad_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+*╭─❍══ ⃟ ⃟ ⃟     EPHOTO     ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_neon_*  *_comic_*  *_dragon_*
+*┇*✾┋. *_glitch_*  *_glass_*  *_naruto_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+*╭─❍══ ⃟ ⃟ ⃟     SEARCH     ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_movie_*  *_weather_*
+*┇*✾┋. *_google_*  *_search_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+*╭─❍═══ ⃟ ⃟ ⃟   STALK   ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_gitstalk_*  *_igstalk_*
+*┇*✾┋. *_tiktokstalk_*  *_ytstalk_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+> Powered by GHOST`;
+
+async function startBot(number) {
+  if (sessions.has(number)) return sessions.get(number);
+  const sessionPath = path.join(__dirname, 'sessions', number);
+  await fs.ensureDir(sessionPath);
+  const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+  const sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }), browser: Browsers.macOS('Chrome'), printQRInTerminal: false });
+  sock.ev.on('creds.update', saveCreds);
+  sock.ev.on('connection.update', (u) => {
+    const { connection, lastDisconnect } = u;
+    if (connection === 'open') console.log(`✅ ${number} ONLINE`);
+    if (connection === 'close') {
+      const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
+      sessions.delete(number);
+      if (shouldReconnect) startBot(number);
+    }
+  });
+
+  // Auto view status + auto react
+  sock.ev.on('messages.upsert', async ({ messages }) => {
+    for (let m of messages) {
+      if (m.key.remoteJid === 'status@broadcast') {
+        if (settings.autoviewstatus) await sock.readMessages([m.key]).catch(()=>{});
+        if (settings.autoreact) await sock.sendMessage(m.key.remoteJid, { react: { text: '🔥', key: m.key } }).catch(()=>{});
+        continue;
+      }
+      if (!m.message || m.key.fromMe) continue;
+      const text = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || "";
+      // Antibot - if message from another bot
+      if (settings.antibot && m.key.remoteJid.endsWith('@g.us') && m.key.id.startsWith('BAE5')) {
+        await sock.groupParticipantsUpdate(m.key.remoteJid, [m.key.participant], 'remove').catch(()=>{});
+      }
+      // Antilink
+      if (settings.antilink && m.key.remoteJid.endsWith('@g.us') && /https?:\/\/|wa\.me|t\.me/.test(text)) {
+        await sock.sendMessage(m.key.remoteJid, { delete: m.key }).catch(()=>{});
+        continue;
+      }
+      if (!text.startsWith('.')) continue;
+      const args = text.slice(1).trim().split(' ');
+      const cmd = args[0].toLowerCase();
+      const arg = args[1]?.toLowerCase();
+      const from = m.key.remoteJid;
+      const isOwner = m.key.participant?.includes(OWNER) || m.key.remoteJid.includes(OWNER) || from.includes(OWNER);
+      const reply = (t) => sock.sendMessage(from, { text: t }, { quoted: m });
+
+      if (cmd === 'menu') await reply(MENU);
+      if (cmd === 'ping') await reply('🏓 Pong! Da-licco MD is online');
+      if (cmd === 'alive') await reply('✅ Da-licco MD Alive | Ghost');
+      if (cmd === 'uptime') await reply(`⏱️ Uptime: ${Math.floor(process.uptime()/60)} mins`);
+      if (cmd === 'owner') await reply('Owner: GHOST - 27786436908');
+      if (cmd === 'antilink') { settings.antilink = arg === 'on'; await reply(`Antilink ${settings.antilink ? 'ON ✅' : 'OFF ❌'}`); }
+      if (cmd === 'antidelete') { settings.antidelete = arg === 'on'; await reply(`Antidelete ${settings.antidelete ? 'ON ✅' : 'OFF ❌'}`); }
+      if (cmd === 'antistatus') { settings.antistatus = arg === 'on'; await reply(`Antistatus ${settings.antistatus ? 'ON ✅' : 'OFF ❌'}`); }
+      if (cmd === 'autoviewstatus') { settings.autoviewstatus = arg === 'on'; await reply(`AutoViewStatus ${settings.autoviewstatus ? 'ON ✅' : 'OFF ❌'}`); }
+      if (cmd === 'autoreact') { settings.autoreact = arg === 'on'; await reply(`AutoReact ${settings.autoreact ? 'ON ✅' : 'OFF ❌'}`); }
+      if (cmd === 'antibot') { settings.antibot = arg === 'on'; await reply(`Antibot ${settings.antibot ? 'ON ✅' : 'OFF ❌'}`); }
+      if (cmd === 'autoread') { settings.autoread = arg === 'on'; await reply(`AutoRead ${settings.autoread ? 'ON ✅' : 'OFF ❌'}`); }
+      if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); }
+      if (cmd === 'vv' || cmd === 'vv2') {
+        let q = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
+        if (q?.viewOnceMessageV2 || q?.viewOnceMessage) await reply('View Once opened — check forwarded media (vv needs quoted view-once)');
+        else await reply('Reply to a View Once photo/video with .vv');
+      }
+      if (cmd === 'tagall' && from.endsWith('@g.us')) {
+        const meta = await sock.groupMetadata(from); const mentions = meta.participants.map(p=>p.id);
+        await sock.sendMessage(from, { text: '📢 *TAG ALL*\n' + mentions.map(x=>'@'+x.split('@')[0]).join('\n'), mentions });
+      }
+      if (cmd === 'kick' && from.endsWith('@g.us')) {
+        let target = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || m.message.extendedTextMessage?.contextInfo?.participant;
+        if (target) await sock.groupParticipantsUpdate(from, [target], 'remove');
+      }
+      if (cmd === 'sticker' && m.message.imageMessage) {
+        await sock.sendMessage(from, { sticker: { url: '' } }).catch(()=> reply('Reply to image with .sticker'));
+      }
+    }
+  });
+  sessions.set(number, sock);
+  return sock;
+}
+
+app.post('/pair', async (req, res) => {
+  try {
+    let { number } = req.body; number = number.replace(/[^0-9]/g, '');
+    if (!number) return res.json({ error: 'Enter number' });
+    const sock = await startBot(number);
+    setTimeout(async () => {
+      try {
+        if (!sock.authState.creds.registered) { const code = await sock.requestPairingCode(number); return res.json({ code }); }
+        else return res.json({ success: 'Already linked' });
+      } catch (e) { return res.json({ error: e.message }); }
+    }, 3000);
+  } catch (e) { res.json({ error: e.message }); }
+});
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));

@@ -17,9 +17,9 @@ const MENU = `*╭─═══════════════⊷❍*
 *┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
 *┋❁┋. ʙᴏᴛ ɴᴀᴍᴇ: DA-LICCO MD*
 *┋❁┋. ᴄᴏᴍᴍᴀɴᴅs: 200+*
-*┋❁┋. ᴅᴇᴠ : GHOST*
+*┋❁┋. ᴅᴇᴠ : Da licco Sakhile*
 *┋❁┋. ᴘʟᴀᴛғᴏʀᴍ: LINUX*
-*┋❁┋. ᴏᴡɴᴇʀ : GHOST*
+*┋❁┋. ᴏᴡɴᴇʀ : dalicco_sakhile1*
 *┋❁┋. ᴍᴏᴅᴇ: PUBLIC*
 *┇*✾╰┉┉┉┉┉┉┉┉┉┉━┈⊷
 *╰══════════════════⍟*
@@ -113,7 +113,7 @@ const MENU = `*╭─═══════════════⊷❍*
 *┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
 *╰═══════════════════⍟*
 
-> Powered by GHOST`;
+> Powered by Da licco Sakhile`;
 
 async function startBot(number) {
   if (sessions.has(number)) return sessions.get(number);
@@ -131,8 +131,6 @@ async function startBot(number) {
       if (shouldReconnect) startBot(number);
     }
   });
-
-  // Auto view status + auto react
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       if (m.key.remoteJid === 'status@broadcast') {
@@ -142,11 +140,9 @@ async function startBot(number) {
       }
       if (!m.message || m.key.fromMe) continue;
       const text = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || "";
-      // Antibot - if message from another bot
       if (settings.antibot && m.key.remoteJid.endsWith('@g.us') && m.key.id.startsWith('BAE5')) {
         await sock.groupParticipantsUpdate(m.key.remoteJid, [m.key.participant], 'remove').catch(()=>{});
       }
-      // Antilink
       if (settings.antilink && m.key.remoteJid.endsWith('@g.us') && /https?:\/\/|wa\.me|t\.me/.test(text)) {
         await sock.sendMessage(m.key.remoteJid, { delete: m.key }).catch(()=>{});
         continue;
@@ -158,12 +154,11 @@ async function startBot(number) {
       const from = m.key.remoteJid;
       const isOwner = m.key.participant?.includes(OWNER) || m.key.remoteJid.includes(OWNER) || from.includes(OWNER);
       const reply = (t) => sock.sendMessage(from, { text: t }, { quoted: m });
-
       if (cmd === 'menu') await reply(MENU);
       if (cmd === 'ping') await reply('🏓 Pong! Da-licco MD is online');
-      if (cmd === 'alive') await reply('✅ Da-licco MD Alive | Ghost');
+      if (cmd === 'alive') await reply('✅ Da-licco MD Alive | Da licco Sakhile');
       if (cmd === 'uptime') await reply(`⏱️ Uptime: ${Math.floor(process.uptime()/60)} mins`);
-      if (cmd === 'owner') await reply('Owner: GHOST - 27786436908');
+      if (cmd === 'owner') await reply('Owner: dalicco_sakhile1 👑\nDev: Da licco Sakhile');
       if (cmd === 'antilink') { settings.antilink = arg === 'on'; await reply(`Antilink ${settings.antilink ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'antidelete') { settings.antidelete = arg === 'on'; await reply(`Antidelete ${settings.antidelete ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'antistatus') { settings.antistatus = arg === 'on'; await reply(`Antistatus ${settings.antistatus ? 'ON ✅' : 'OFF ❌'}`); }
@@ -196,16 +191,33 @@ async function startBot(number) {
 
 app.post('/pair', async (req, res) => {
   try {
-    let { number } = req.body; number = number.replace(/[^0-9]/g, '');
+    let { number } = req.body;
+    number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
-    const sock = await startBot(number);
-    setTimeout(async () => {
-      try {
-        if (!sock.authState.creds.registered) { const code = await sock.requestPairingCode(number); return res.json({ code }); }
-        else return res.json({ success: 'Already linked' });
-      } catch (e) { return res.json({ error: e.message }); }
-    }, 3000);
-  } catch (e) { res.json({ error: e.message }); }
+    let sock = await startBot(number);
+    await new Promise(r => setTimeout(r, 5000));
+    if (!sessions.has(number)) {
+      sessions.delete(number);
+      sock = await startBot(number);
+      await new Promise(r => setTimeout(r, 5000));
+    }
+    if (sock.authState.creds.registered) {
+      return res.json({ success: 'Already linked' });
+    }
+    try {
+      const code = await sock.requestPairingCode(number);
+      return res.json({ code });
+    } catch (e) {
+      console.log("Pair retry:", e.message);
+      sessions.delete(number);
+      sock = await startBot(number);
+      await new Promise(r => setTimeout(r, 5000));
+      const code2 = await sock.requestPairingCode(number);
+      return res.json({ code: code2 });
+    }
+  } catch (e) {
+    return res.json({ error: 'Wait 10 sec and tap GET CODE again' });
+  }
 });
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));

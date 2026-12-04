@@ -2,7 +2,7 @@ const express = require('express');
 const fs = require('fs-extra');
 const path = require('path');
 const pino = require('pino');
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion, downloadContentFromMessage } = require('@whiskeysockets/baileys');
 
 const app = express();
 app.use(express.json());
@@ -12,6 +12,22 @@ const PORT = process.env.PORT || 3000;
 const OWNER = process.env.OWNER_NUMBER || "27786436908";
 const sessions = new Map();
 let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false };
+
+// --- PLUGINS LOADER ---
+const commands = new Map();
+const cmdDir = path.join(__dirname, 'commands');
+if (fs.existsSync(cmdDir)) {
+  for (const file of fs.readdirSync(cmdDir).filter(f => f.endsWith('.js'))) {
+    try {
+      const cmd = require(path.join(cmdDir, file));
+      if (cmd.name) {
+        commands.set(cmd.name, cmd);
+        if (cmd.alias) cmd.alias.forEach(a => commands.set(a, cmd));
+        console.log('✅ Loaded command:', cmd.name);
+      }
+    } catch(e){ console.log('❌ Failed', file, e.message); }
+  }
+}
 
 const MENU = `*╭─═══════════════⊷❍*
 *┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
@@ -183,6 +199,17 @@ async function startBot(number) {
       const from = m.key.remoteJid;
       const isOwner = m.key.participant?.includes(OWNER) || m.key.remoteJid.includes(OWNER) || from.includes(OWNER);
       const reply = (t) => sock.sendMessage(from, { text: t }, { quoted: m });
+
+      // --- CHECK PLUGINS FIRST ---
+      const plugin = commands.get(cmd);
+      if (plugin) {
+        try {
+          await plugin.execute({ sock, from, m, reply, args, arg, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings });
+        } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }
+        continue;
+      }
+
+      // --- OLD BUILT-IN COMMANDS (fallback) ---
       if (cmd === 'menu') await reply(MENU);
       if (cmd === 'ping') await reply('🏓 Pong! Da-licco MD is online');
       if (cmd === 'alive') await reply('✅ Da-licco MD Alive | Da licco Sakhile');
@@ -209,8 +236,19 @@ async function startBot(number) {
         let target = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || m.message.extendedTextMessage?.contextInfo?.participant;
         if (target) await sock.groupParticipantsUpdate(from, [target], 'remove');
       }
-      if (cmd === 'sticker' && m.message.imageMessage) {
-        await sock.sendMessage(from, { sticker: { url: '' } }).catch(()=> reply('Reply to image with .sticker'));
+      if (cmd === 'sticker') {
+        try {
+          const quoted = m.message.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage;
+          const direct = m.message.imageMessage;
+          const img = quoted || direct;
+          if (!img) { await reply('Send / reply to an image with .sticker'); }
+          else {
+            const stream = await downloadContentFromMessage(img, 'image');
+            let buffer = Buffer.from([]);
+            for await (const chunk of stream) buffer = Buffer.concat([buffer, chunk]);
+            await sock.sendMessage(from, { sticker: buffer }, { quoted: m });
+          }
+        } catch(e){ await reply('Sticker failed: ' + e.message); }
       }
     }
   });

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Da-licco MD Pair</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding:30px">
+<h1>DA-LICCO MD 🔥</h1>
+<p>Enter your number to link your own bot</p>
+<p style="color:#888;font-size:14px">Example: 27786436908</p>
+<input id="num" placeholder="277..." style="padding:12px;width:80%;font-size:18px;border-radius:10px;border:none"><br><br>
+<button onclick="pair()" style="padding:12px 30px;background:#25D366;border:none;font-size:18px;border-radius:10px;font-weight:bold">GET CODE</button>
+<h2 id="code" style="letter-spacing:3px;color:#25D366"></h2>
+<p>WhatsApp > Linked Devices > Link with phone number > Enter code</p>
+<p style="color:#888;font-size:13px">Powered by GHOST | Multi-Session</p>
+<script>
+async function pair(){
+  let number = document.getElementById('num').value;
+  document.getElementById('code').innerText = "Generating...";
+  let r = await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number})});
+  let d = await r.json();
+  document.getElementById('code').innerText = d.code || d.error || d.success;
+}
+</script>
+</body>
+</html>

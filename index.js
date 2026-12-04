@@ -126,9 +126,15 @@ async function startBot(number) {
     const { connection, lastDisconnect } = u;
     if (connection === 'open') console.log(`✅ ${number} ONLINE`);
     if (connection === 'close') {
-      const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-      sessions.delete(number);
-      if (shouldReconnect) startBot(number);
+      const isLoggedOut = lastDisconnect?.error?.output?.statusCode === DisconnectReason.loggedOut;
+      const isRegistered = sock.authState.creds.registered;
+      // FIX: Do NOT auto-reconnect if not linked yet - this breaks pairing
+      if (isRegistered && !isLoggedOut) {
+        sessions.delete(number);
+        setTimeout(() => startBot(number), 3000);
+      } else {
+        sessions.delete(number);
+      }
     }
   });
   sock.ev.on('messages.upsert', async ({ messages }) => {

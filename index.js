@@ -22,7 +22,8 @@ if (fs.existsSync(cmdDir)) {
       const cmd = require(path.join(cmdDir, file));
       if (cmd.name) {
         commands.set(cmd.name, cmd);
-        if (cmd.alias) cmd.alias.forEach(a => commands.set(a, cmd));
+        const aliases = cmd.alias || cmd.aliases || [];
+        if (Array.isArray(aliases)) aliases.forEach(a => commands.set(a, cmd));
         console.log('✅ Loaded command:', cmd.name);
       }
     } catch(e){ console.log('❌ Failed', file, e.message); }
@@ -49,6 +50,14 @@ const MENU = `*╭─═══════════════⊷❍*
 *┇*✾┋. *_gemini_*
 *┇*✾┋. *_imagine_*
 *┇*✾┋. *_draw_*
+*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
+*╰═══════════════════⍟*
+
+*╭─❍═══ ⃟ ⃟ ⃟   ANIME    ⃟ ⃟ ⃟══⊷❍*
+*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
+*┇*✾┋. *_kiss_*  *_hug_*  *_pat_*
+*┇*✾┋. *_neko_*  *_waifu_*  *_smile_*
+*┇*✾┋. *_slap_*  *_cry_*  *_wink_*
 *┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
 *╰═══════════════════⍟*
 
@@ -94,14 +103,6 @@ const MENU = `*╭─═══════════════⊷❍*
 *┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
 *╰═══════════════════⍟*
 
-*╭─❍══ ⃟ ⃟ ⃟     FUN     ⃟ ⃟ ⃟══⊷❍*
-*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
-*┇*✾┋. *_joke_*  *_quote_*  *_advice_*
-*┇*✾┋. *_dare_*  *_flirt_*  *_shayari_*
-*┇*✾┋. *_hack_*  *_happy_*  *_sad_*
-*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
-*╰═══════════════════⍟*
-
 *╭─❍══ ⃟ ⃟ ⃟     EPHOTO     ⃟ ⃟ ⃟══⊷❍*
 *┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
 *┇*✾┋. *_neon_*  *_comic_*  *_dragon_*
@@ -113,13 +114,6 @@ const MENU = `*╭─═══════════════⊷❍*
 *┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
 *┇*✾┋. *_movie_*  *_weather_*
 *┇*✾┋. *_google_*  *_search_*
-*┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
-*╰═══════════════════⍟*
-
-*╭─❍═══ ⃟ ⃟ ⃟   STALK   ⃟ ⃟ ⃟══⊷❍*
-*┇*✾╭┉┉┉┉┉┉┉┉┉┉━┈᛭*
-*┇*✾┋. *_gitstalk_*  *_igstalk_*
-*┇*✾┋. *_tiktokstalk_*  *_ytstalk_*
 *┇*✾╰┉┉┉┉┉┉┉┉┉┉┉┉┉━┈⊷
 *╰═══════════════════⍟*
 
@@ -190,7 +184,7 @@ async function startBot(number) {
       if (settings.antibot && m.key.remoteJid.endsWith('@g.us') && m.key.id.startsWith('BAE5')) {
         await sock.groupParticipantsUpdate(m.key.remoteJid, [m.key.participant], 'remove').catch(()=>{});
       }
-      if (settings.antilink && m.key.remoteJid.endsWith('@g.us') && /https?:\/\/|wa\.me|t\.me/.test(text)) {
+      if (settings.antilink && m.key.remoteJid.endsWith('@g.us') && /https?:\/\/|wa\\.me|t\\.me/.test(text)) {
         await sock.sendMessage(m.key.remoteJid, { delete: m.key }).catch(()=>{});
         continue;
       }
@@ -200,13 +194,16 @@ async function startBot(number) {
       const arg = args[1]?.toLowerCase();
       const from = m.key.remoteJid;
       const isOwner = m.key.participant?.includes(OWNER) || m.key.remoteJid.includes(OWNER) || from.includes(OWNER);
-      const reply = (t) => sock.sendMessage(from, { text: t }, { quoted: m });
+      const reply = (t) => {
+        if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m });
+        return sock.sendMessage(from, t, { quoted: m });
+      };
 
       // --- CHECK PLUGINS FIRST ---
       const plugin = commands.get(cmd);
       if (plugin) {
         try {
-          await plugin.execute({ sock, from, m, reply, args, arg, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings });
+          await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings });
         } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }
         continue;
       }
@@ -314,5 +311,23 @@ app.post('/pair', async (req, res) => {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));
 
-// ✅ FIXED: AUTO-START BOT ON RENDER - THIS WAS MISSING
-startBot(OWNER).then(() => console.log('Auto-starting bot for owner...')).catch(e => console.log('Auto-start failed:', e.message));
+// ✅ AUTO-START ALL PAIRED NUMBERS, NOT JUST OWNER
+async function autoStartAll() {
+  const sessionsDir = path.join(__dirname, 'sessions');
+  await fs.ensureDir(sessionsDir);
+  const folders = fs.readdirSync(sessionsDir).filter(f => {
+    try { return fs.statSync(path.join(sessionsDir, f)).isDirectory(); } catch { return false; }
+  });
+  if (!folders.includes(OWNER)) folders.unshift(OWNER);
+  console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
+  for (const num of folders) {
+    try {
+      await startBot(num);
+      console.log(`✅ Started: ${num}`);
+      await new Promise(r => setTimeout(r, 1000));
+    } catch (e) {
+      console.log(`❌ Failed to start ${num}:`, e.message);
+    }
+  }
+}
+autoStartAll(); 

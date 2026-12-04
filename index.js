@@ -2,7 +2,7 @@ const express = require('express');
 const fs = require('fs-extra');
 const path = require('path');
 const pino = require('pino');
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
 
 const app = express();
 app.use(express.json());
@@ -112,7 +112,28 @@ async function startBot(number) {
   const sessionPath = path.join(__dirname, 'sessions', number);
   await fs.ensureDir(sessionPath);
   const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
-  const sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }), browser: Browsers.macOS('Chrome'), printQRInTerminal: false });
+
+  let version;
+  try {
+    const v = await fetchLatestBaileysVersion();
+    version = v.version;
+    console.log(`Using WA version: ${version.join('.')}`);
+  } catch (e) {
+    console.log('Could not fetch WA version, using default');
+    version = undefined;
+  }
+
+  const sock = makeWASocket({
+    auth: state,
+    version: version,
+    logger: pino({ level: 'silent' }),
+    browser: Browsers.ubuntu('Chrome'),
+    printQRInTerminal: false,
+    syncFullHistory: false,
+    markOnlineOnConnect: true,
+    generateHighQualityLinkPreview: true,
+  });
+
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', (u) => {
     const { connection, lastDisconnect } = u;
@@ -122,7 +143,6 @@ async function startBot(number) {
       const isLoggedOut = statusCode === DisconnectReason.loggedOut;
       const isRegistered = sock.authState.creds.registered;
 
-      // FIXED: Don't delete session if not linked yet - this was breaking pairing
       if (isLoggedOut) {
         console.log(`❌ ${number} LOGGED OUT - clearing session`);
         sessions.delete(number);
@@ -130,17 +150,16 @@ async function startBot(number) {
         return;
       }
 
-      // Only auto-reconnect if it WAS already linked
       if (isRegistered) {
         console.log(`🔄 ${number} disconnected, reconnecting...`);
         sessions.delete(number);
         setTimeout(() => startBot(number), 3000);
       } else {
         console.log(`⏳ ${number} not linked yet, keeping session for pairing`);
-        // KEEP session in Map so /pair can still use it
       }
     }
   });
+
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       if (m.key.remoteJid === 'status@broadcast') {
@@ -195,8 +214,28 @@ async function startBot(number) {
       }
     }
   });
+
   sessions.set(number, sock);
   return sock;
+}
+
+// FIXED: Wait for real socket ready, not blind setTimeout(5000)
+function waitForSocketReady(sock, timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    if (sock.ws && sock.ws.readyState === 1) return resolve(true);
+    const timer = setTimeout(() => {
+      sock.ev.off('connection.update', onUpdate);
+      reject(new Error('Socket did not open in time - Render is still waking up, try again'));
+    }, timeoutMs);
+    const onUpdate = (u) => {
+      if (u.connection === 'connecting' || u.qr) {
+        clearTimeout(timer);
+        sock.ev.off('connection.update', onUpdate);
+        resolve(true);
+      }
+    };
+    sock.ev.on('connection.update', onUpdate);
+  });
 }
 
 app.post('/pair', async (req, res) => {
@@ -205,22 +244,27 @@ app.post('/pair', async (req, res) => {
     number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
 
-    let sock = await startBot(number);
-
-    // Give Baileys time to initialise
-    await new Promise(r => setTimeout(r, 3000));
+    let sock = sessions.get(number);
+    if (sock && (!sock.ws || sock.ws.readyState === 3)) {
+      sessions.delete(number);
+      sock = null;
+    }
+    if (!sock) sock = await startBot(number);
 
     if (sock.authState.creds.registered) {
       return res.json({ success: 'Already linked' });
     }
 
-    // FIXED: Try once, show real error if it fails
     try {
+      await waitForSocketReady(sock);
+      await new Promise(r => setTimeout(r, 1000));
       const code = await sock.requestPairingCode(number);
+      console.log(`Pair code for ${number}: ${code}`);
       return res.json({ code });
     } catch (e) {
       console.log("PAIR ERROR:", e.message);
-      return res.json({ error: e.message || 'Pair failed, try again in 30 sec' });
+      if (!sock.ws || sock.ws.readyState === 3) sessions.delete(number);
+      return res.json({ error: e.message });
     }
   } catch (e) {
     console.log("PAIR FATAL:", e.message);

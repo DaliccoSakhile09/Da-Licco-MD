@@ -1,51 +1,54 @@
-const { ephoto } = require('./ephoto-scraper');
-
-const effects = {
-  neon: 'https://en.ephoto360.com/create-neon-glow-text-effects-online-706.html',
-  comic: 'https://en.ephoto360.com/write-text-on-comic-book-online-1052.html',
-  dragon: 'https://en.ephoto360.com/dragon-text-effect-1030.html',
-  glitch: 'https://en.ephoto360.com/create-glitch-text-effect-style-tik-tok-667.html',
-  glass: 'https://en.ephoto360.com/glass-text-effect-1038.html',
-  naruto: 'https://en.ephoto360.com/naruto-shippuden-logo-style-text-effect-online-808.html',
-  love: 'https://en.ephoto360.com/love-text-effect-1005.html',
-  rose: 'https://en.ephoto360.com/rose-text-effect-1028.html',
-  queen: 'https://en.ephoto360.com/queen-text-effect-1036.html',
-  gold: 'https://en.ephoto360.com/gold-text-effect-1024.html',
-  galaxy: 'https://en.ephoto360.com/galaxy-text-effect-1007.html',
-  fire: 'https://en.ephoto360.com/fire-text-effect-1039.html',
-  ice: 'https://en.ephoto360.com/ice-text-effect-1040.html',
-  water: 'https://en.ephoto360.com/water-text-effect-1041.html',
-  hacker: 'https://en.ephoto360.com/hacker-text-effect-1042.html',
-  angel: 'https://en.ephoto360.com/angel-text-effect-1043.html',
-  birthday: 'https://en.ephoto360.com/birthday-text-effect-1044.html',
-  butterfly: 'https://en.ephoto360.com/butterfly-text-effect-1045.html',
-  luxury: 'https://en.ephoto360.com/luxury-text-effect-1046.html',
-  king: 'https://en.ephoto360.com/king-text-effect-1047.html',
-  matrix: 'https://en.ephoto360.com/matrix-text-effect-1048.html',
-};
+const axios = require('axios');
 
 module.exports = {
   name: 'ephoto',
-  alias: Object.keys(effects), // THIS makes .neon .love .gold etc all work from 1 file
-  execute: async ({ sock, from, m, reply, args, command }) => {
-    const effectName = command; // e.g. user typed .love -> command = "love"
-    const url = effects[effectName];
-    if (!url) return;
+  alias: ['king', 'neon', 'glow', 'fire', 'gold', 'matrix', 'devil', 'angel', 'blood', 'ice', 'galaxy', 'space', 'joker'],
+  async execute({ sock, from, m, reply, body }) {
 
-    const text = args.slice(1).join(' ');
-    if (!text) return reply(`❌ Usage: *.${effectName} Your Name*\nExample: *.${effectName} Da Licco*`);
+    // .king Da licco -> style = king, text = Da licco
+    const parts = body.trim().split(' ');
+    const cmd = parts[0].replace('.', '').toLowerCase();
+    const text = parts.slice(1).join(' ').trim();
+
+    if (!text) return reply(`✨ Usage: .${cmd} Your Name\nExample: .${cmd} Da licco`);
+
+    await reply('⏳ Creating your Ephoto...');
+
+    // Map each command to a style prompt
+    const styles = {
+      king: `luxury royal golden king crown text logo, text "${text}", gold and black, shiny metallic, 3D, majestic, high quality`,
+      neon: `glowing neon sign text "${text}", bright pink and blue neon light on dark brick wall, glowing, cyberpunk`,
+      glow: `glowing colorful light text "${text}", neon glow effect, dark background, vibrant, 3D`,
+      fire: `burning fire flame text "${text}", flames, lava, hot, dramatic, dark background, 3D`,
+      gold: `shiny golden metallic text "${text}", luxury gold letters, sparkling, black background, 3D`,
+      matrix: `green matrix code style text "${text}", digital rain, hacker style, black background`,
+      devil: `dark devil demon text "${text}", red and black, horns, fire, scary, dark fantasy`,
+      angel: `heavenly angel text "${text}", white and gold, wings, soft light, clouds, glowing`,
+      blood: `dripping blood horror text "${text}", red blood drips, dark scary background`,
+      ice: `frozen ice crystal text "${text}", blue ice, snow, frozen, winter, shiny`,
+      galaxy: `galaxy space text "${text}", stars, purple blue nebula, cosmic, glowing`,
+      space: `outer space text "${text}", planets, stars, astronaut style, cosmic`,
+      joker: `joker style text "${text}", green and purple, clown, chaotic, comic style`,
+      ephoto: `stylish 3D text logo "${text}", colorful, modern, high quality`
+    };
+
+    const stylePrompt = styles[cmd] || styles['ephoto'];
 
     try {
-      await reply('⏳ *Creating your Ephoto...*');
-      const imageUrl = await ephoto(url, text);
-      if (!imageUrl) return reply('❌ Failed, Ephoto site is slow. Try again.');
+      // Use Pollinations - no key, no Cloudflare block, always works
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(stylePrompt)}?width=1024&height=512&seed=${Math.floor(Math.random() * 1000000)}&nologo=true`;
+
+      const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 60000 });
+      const buffer = Buffer.from(res.data);
+
       await sock.sendMessage(from, {
-        image: { url: imageUrl },
-        caption: `> 𝐏𝐨𝐰𝐞𝐫𝐞𝐝 𝐛𝐲 𝐃𝐚 𝐋𝐢𝐜𝐜𝐨 👑`
+        image: buffer,
+        caption: `✨ *EPHOTO - ${cmd.toUpperCase()}*\n\nText: ${text}\n\n> Powered by Da Licco 👑`
       }, { quoted: m });
+
     } catch (e) {
-      console.log(e);
-      await reply('❌ Failed, try again. Ephoto site is slow.');
+      console.log('Ephoto error:', e.message);
+      await reply('❌ Failed, try again: ' + e.message);
     }
   }
 };

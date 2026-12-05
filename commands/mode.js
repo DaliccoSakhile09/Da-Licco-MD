@@ -1,17 +1,16 @@
 const fs = require('fs');
 const path = require('path');
-const file = path.join(__dirname, '../mode.json');
-function load(){ try{ return JSON.parse(fs.readFileSync(file)); }catch{ return {mode:'public'}; } }
+const file = path.join(__dirname, '../chatbot.json');
+function load(){ try{ return JSON.parse(fs.readFileSync(file)); }catch{ return {}; } }
 function save(d){ fs.writeFileSync(file, JSON.stringify(d, null, 2)); }
-
 module.exports = {
-  name: 'mode',
-  async execute({ sock, from, m, reply, args, isOwner }) {
-    if (!isOwner) return reply("❌ Only owner can change mode 👑");
-    const action = (args[0] || '').toLowerCase();
+  name: 'chatbot',
+  alias: ['autochat'],
+  async execute({ from, reply, arg }) {
     const data = load();
-    if (action === 'private') { data.mode = 'private'; save(data); return reply("🔒 Mode: PRIVATE\nOnly you can use me now."); }
-    if (action === 'public') { data.mode = 'public'; save(data); return reply("🌍 Mode: PUBLIC\nEveryone can use me now."); }
-    return reply(`Current mode: ${data.mode.toUpperCase()}\n\n.mode public - Everyone can use\n.mode private - Only owner can use`);
+    if (arg === 'on') { data[from] = true; save(data); return reply("✅ Chatbot ON 🤖\nI'll reply to everyone here."); }
+    if (arg === 'off') { delete data[from]; save(data); return reply("❌ Chatbot OFF 😴\nUse `.ai hi` to chat."); }
+    const status = data[from] ? "ON ✅" : "OFF ❌";
+    return reply(`🤖 Chatbot is: ${status}\n\n.chatbot on - Turn on\n.chatbot off - Turn off`);
   }
 };

@@ -162,8 +162,15 @@ async function startBot(number) {
         if (settings.autoreact) await sock.sendMessage(m.key.remoteJid, { react: { text: '🔥', key: m.key } }).catch(()=>{});
         continue;
       }
-      if (!m.message || m.key.fromMe) continue;
+      if (!m.message) continue;
+
+      // Get text first so we can check if YOU sent a command
       const text = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || "";
+
+      // If it's from you (fromMe), only allow it if it's a command like .weather, .vv
+      // If it's NOT a command, skip it - that's the bot talking to itself
+      if (m.key.fromMe && !text.startsWith(".")) continue;
+
       if (settings.antibot && m.key.remoteJid.endsWith('@g.us') && m.key.id.startsWith('BAE5')) {
         await sock.groupParticipantsUpdate(m.key.remoteJid, [m.key.participant], 'remove').catch(()=>{});
       }

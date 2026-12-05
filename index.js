@@ -101,7 +101,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐠𝐨𝐨𝐠𝐥𝐞  .𝐬𝐞𝐚𝐫𝐜𝐡
 ╰─────────────╯
 
-> 𝐏𝐨𝐰𝐞𝐫𝐞𝐝 𝐛𝐲 𝐃𝐚 𝐋𝐢𝐜𝐜𝐨 👑`;
+> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ. ʀᴇʟɪᴀʙʟᴇ ʙʏ ᴅᴇsɪɢɴ.👑`;
 
 async function startBot(number) {
   if (sessions.has(number)) return sessions.get(number);

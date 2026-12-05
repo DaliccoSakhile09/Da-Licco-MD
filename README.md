@@ -1,2 +1,3 @@
 # Da-Licco-MD
-Da-licco MD - Multi-Session WhatsApp Bot | Link numbers on one site, each gets their own bot. Built from scratch with Baileys.
+Da-licco MD - Multi-Session WhatsApp Bot | Built from scratch with Baileys.
+ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ. ʀᴇʟɪᴀʙʟᴇ ʙʏ ᴅᴇsɪɢɴ.

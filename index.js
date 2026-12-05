@@ -66,7 +66,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐛𝐥𝐨𝐜𝐤  .𝐮𝐧𝐛𝐥𝐨𝐜𝐤
 │ .𝐝𝐞𝐥  .𝐥𝐞𝐚𝐯𝐞
 │ .𝐩𝐢𝐧𝐠  .𝐚𝐥𝐢𝐯𝐞  .𝐮𝐩𝐭𝐢𝐦𝐞  .𝐦𝐞𝐧𝐮
-│ .𝐨𝐰𝐧𝐞𝐫  .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞
+│ .𝐨𝐰𝐧𝐞𝐫  .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞  .𝐫𝐞𝐩𝐨
 ╰─────────────╯
 
 ╭─ 🎭 𝐆𝐀𝐌𝐄 ──╮
@@ -265,7 +265,7 @@ async function startBot(number) {
           sticker: '🎨', play: '🎵', song: '🎵', tiktok: '🎬', ai: '🤖', gpt: '🤖',
           chatbot: '🤖', tagall: '📢', kick: '👢', anticrash: '🛡️', antilink: '🔗',
           antidelete: '🛡️', botimage: '🤖', botpic: '🤖', botimg: '🤖',
-          heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️',
+          heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️', repo: '💻', sc: '💻',
         };
         const emoji = reactMap[cmd] || '🔥';
         await sock.sendMessage(from, { react: { text: emoji, key: m.key } }).catch(()=>{});
@@ -402,6 +402,17 @@ async function startBot(number) {
         let md = loadJson('mode.json', { mode: 'public' });
         const aliveText = `*╭━━━━━━━━━━━━━━━━╮*\n*┃  🤖 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿  ┃*\n*╰━━━━━━━━━━━━━━━━╯*\n\n*✅ 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚 & 𝙊𝙣𝙡𝙞𝙣𝙚!*\n\n*⚡ 𝙎𝙥𝙚𝙚𝙙: ${latency}ms 💨*\n*⏱️ 𝙐𝙥𝙩𝙞𝙢𝙚: ${h}h ${mi}m ${s}s*\n*⚙️ 𝙈𝙤𝙙𝙚: ${md.mode.toUpperCase()}*\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*\n*📱 𝙉𝙪𝙢𝙗𝙚𝙧: +27786436908*\n\n*𝙏𝙮𝙥𝙚 .𝙢𝙚𝙣𝙪 𝙛𝙤𝙧 𝙘𝙤𝙢𝙢𝙖𝙣𝙙𝙨*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ 👑`;
         await sock.sendMessage(from, { text: aliveText, edit: sent.key }).catch(async () => { await reply(aliveText); });
+        continue;
+      }
+      // --- REPO COMMAND ---
+      if (cmd === 'repo' || cmd === 'sc' || cmd === 'script' || cmd === 'source') {
+        const repoText = `*╭━━━━━━━━━━━━━━━━╮*\n*┃  💻 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿  ┃*\n*╰━━━━━━━━━━━━━━━━╯*\n\n*📦 𝙍𝙀𝙋𝙊: 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿*\n\n*🔗 𝙇𝙞𝙣𝙠: https://github.com/DaliccoSakhile09/Da-Licco-MD*\n*⭐ 𝙎𝙩𝙖𝙧: 𝙋𝙡𝙚𝙖𝙨𝙚 𝙨𝙩𝙖𝙧 𝙩𝙝𝙚 𝙧𝙚𝙥𝙤*\n*🍴 𝙁𝙤𝙧𝙠: 𝙁𝙤𝙧𝙠 𝙖𝙣𝙙 𝙙𝙚𝙥𝙡𝙤𝙮 𝙮𝙤𝙪𝙧 𝙤𝙬𝙣*\n\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*\n*📱 𝙉𝙪𝙢𝙗𝙚𝙧: +27786436908*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ 👑`;
+        try {
+          const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH);
+          await sock.sendMessage(from, { image: imgBuffer, caption: repoText }, { quoted: m });
+        } catch(e) {
+          await reply(repoText);
+        }
         continue;
       }
       if (cmd === 'owner') await reply('👑 *OWNER INFO*\n\n👤 Name: Da Licco Sakhile\n🆔 Tag: dalicco_sakhile1\n📱 Number: +27786436908\n🔗 WhatsApp: https://wa.me/27786436908\n\n> Powered by Da Licco 👑');
@@ -560,4 +571,4 @@ async function autoStartAll() {
     }
   }
 }
-autoStartAll(); 
+autoStartAll();

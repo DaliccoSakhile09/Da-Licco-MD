@@ -1,55 +1,50 @@
-module.exports = { name: 'vv', execute: async ({ sock, from, m, reply, downloadContentFromMessage, isOwner }) => {
-  if (!isOwner) return reply('❌ Owner only');
-  try {
-    const ctx = m.message.extendedTextMessage?.contextInfo;
-    let q = ctx?.quotedMessage;
+module.exports = {
+  name: 'vv',
+  alias: ['vv2', 'viewonce', 'vo'],
+  async execute({ sock, from, m, reply, downloadContentFromMessage }) {
+    try {
+      const ctx = m.message?.extendedTextMessage?.contextInfo;
+      const quoted = ctx?.quotedMessage;
+      if (!quoted) return reply('👀 Reply to a View Once photo/video with .vv');
 
-    if (!q) return reply('❌ Reply to a View Once photo/video with .vv\n\nNOTE: You must reply DIRECTLY to the View Once message itself, not to a normal message.');
+      // Check ALL view-once types
+      const vo = quoted.viewOnceMessageV2 || quoted.viewOnceMessage || quoted.viewOnceMessageV2Extension || quoted.viewOnceMessageV2Extension?.message;
+      const inner = vo?.message || vo;
 
-    // WhatsApp hides View Once in different wrappers - check ALL of them
-    // 1. ephemeralMessage wrapper
-    if (q.ephemeralMessage) q = q.ephemeralMessage.message;
-    // 2. viewOnce wrappers
-    let inner = q.viewOnceMessage?.message || q.viewOnceMessageV2?.message || q.viewOnceMessageV2Extension?.message || q;
+      const imgMsg = inner?.imageMessage || quoted.imageMessage;
+      const vidMsg = inner?.videoMessage || quoted.videoMessage;
+      const audioMsg = inner?.audioMessage || quoted.audioMessage;
 
-    // 3. If inner still has ephemeral inside
-    if (inner?.ephemeralMessage) inner = inner.ephemeralMessage.message;
+      if (!imgMsg && !vidMsg && !audioMsg) {
+        return reply('❌ That is not a View Once message.\nReply to a View Once photo/video with .vv');
+      }
 
-    // 4. If inner has documentWithCaption etc
-    const imgMsg = inner?.imageMessage || inner?.documentWithCaptionMessage?.message?.imageMessage;
-    const vidMsg = inner?.videoMessage || inner?.documentWithCaptionMessage?.message?.videoMessage;
-    const audMsg = inner?.audioMessage;
+      await reply('👀 Opening View Once...');
 
-    if (!imgMsg && !vidMsg && !audMsg) {
-      console.log('VV DEBUG - quoted keys:', Object.keys(q), 'inner keys:', inner ? Object.keys(inner) : 'no inner');
-      return reply('❌ This is not a View Once. I found: ' + Object.keys(inner || {}).join(', ') + '\n\nTry: Open the View Once yourself first, then reply to it with .vv');
+      if (imgMsg) {
+        const stream = await downloadContentFromMessage(imgMsg, 'image');
+        let buf = Buffer.from([]);
+        for await (const c of stream) buf = Buffer.concat([buf, c]);
+        await sock.sendMessage(from, { image: buf, caption: '👀 *View Once Opened*\n> Powered by Da Licco 👑' }, { quoted: m });
+      }
+
+      if (vidMsg) {
+        const stream = await downloadContentFromMessage(vidMsg, 'video');
+        let buf = Buffer.from([]);
+        for await (const c of stream) buf = Buffer.concat([buf, c]);
+        await sock.sendMessage(from, { video: buf, caption: '👀 *View Once Opened*\n> Powered by Da Licco 👑' }, { quoted: m });
+      }
+
+      if (audioMsg) {
+        const stream = await downloadContentFromMessage(audioMsg, 'audio');
+        let buf = Buffer.from([]);
+        for await (const c of stream) buf = Buffer.concat([buf, c]);
+        await sock.sendMessage(from, { audio: buf, mimetype: 'audio/mp4', ptt: true }, { quoted: m });
+      }
+
+    } catch (e) {
+      console.log('VV error:', e.message);
+      await reply('❌ VV failed: ' + e.message + '\nTry again - make sure you REPLIED to the View Once message.');
     }
-
-    await reply('👀 Opening View Once...');
-
-    if (imgMsg) {
-      const stream = await downloadContentFromMessage(imgMsg, 'image');
-      let buf = Buffer.from([]);
-      for await (const chunk of stream) buf = Buffer.concat([buf, chunk]);
-      await sock.sendMessage(from, { image: buf, caption: '👀 View Once opened - Da Licco 👑' }, { quoted: m });
-      return;
-    }
-    if (vidMsg) {
-      const stream = await downloadContentFromMessage(vidMsg, 'video');
-      let buf = Buffer.from([]);
-      for await (const chunk of stream) buf = Buffer.concat([buf, chunk]);
-      await sock.sendMessage(from, { video: buf, caption: '👀 View Once opened - Da Licco 👑' }, { quoted: m });
-      return;
-    }
-    if (audMsg) {
-      const stream = await downloadContentFromMessage(audMsg, 'audio');
-      let buf = Buffer.from([]);
-      for await (const chunk of stream) buf = Buffer.concat([buf, chunk]);
-      await sock.sendMessage(from, { audio: buf, mimetype: 'audio/mpeg', ptt: true }, { quoted: m });
-      return;
-    }
-  } catch (e) {
-    console.log('VV ERROR:', e);
-    await reply('❌ VV failed: ' + e.message);
   }
-}};
+};

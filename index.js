@@ -210,7 +210,14 @@ async function startBot(number) {
       }
 
       // --- BUILT-IN COMMANDS ---
-      if (cmd === 'menu') await reply(MENU);
+      if (cmd === 'menu') {
+        try {
+          const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH);
+          await sock.sendMessage(from, { image: imgBuffer, caption: MENU }, { quoted: m });
+        } catch(e) {
+          await reply(MENU);
+        }
+      }
       if (cmd === 'ping') await reply('🏓 Pong! Da-licco MD is online');
       if (cmd === 'alive') await reply('✅ Da-licco MD Alive | Da licco Sakhile');
       if (cmd === 'uptime') await reply(`⏱️ Uptime: ${Math.floor(process.uptime()/60)} mins`);

@@ -12,7 +12,7 @@ module.exports = {
   desc: 'Change bot mode public/private',
   async execute(sock, from, msg, args) {
     // CHANGE THIS TO YOUR NUMBER - with @s.whatsapp.net
-    const OWNER = '277XXXXXXXXX@s.whatsapp.net'; 
+    const OWNER = '27786436908@s.whatsapp.net'; 
     const sender = msg.key.participant || msg.key.remoteJid;
 
     if (sender !== OWNER && !msg.key.fromMe) {

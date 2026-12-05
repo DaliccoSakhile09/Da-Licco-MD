@@ -13,7 +13,8 @@ const PORT = process.env.PORT || 3000;
 const OWNER = process.env.OWNER_NUMBER || "27786436908";
 const BOT_IMAGE_PATH = path.join(__dirname, 'IMG-20261116-WA0069.jpg');
 const sessions = new Map();
-let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false };
+let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false, anticrash: true };
+global.antiCrash = true;
 global.welcomeGroups = global.welcomeGroups || new Set();
 global.goodbyeGroups = global.goodbyeGroups || new Set();
 
@@ -172,6 +173,7 @@ async function startBot(number) {
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
+      try {
       if (m.key.remoteJid === 'status@broadcast') {
         if (settings.autoviewstatus) await sock.readMessages([m.key]).catch(()=>{});
         if (settings.autoreact) await sock.sendMessage(m.key.remoteJid, { react: { text: '🔥', key: m.key } }).catch(()=>{});
@@ -180,6 +182,24 @@ async function startBot(number) {
       if (!m.message) continue;
 
       const text = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || "";
+
+      // ===== ANTI-CRASH PROTECTION =====
+      if (settings.anticrash !== false && global.antiCrash !== false) {
+        try {
+          const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
+          const captionLen = (m.message.imageMessage?.caption || m.message.videoMessage?.caption || '').length;
+          const msgSize = JSON.stringify(m).length;
+
+          if ((text || '').length > 50000) { console.log('🛡️ Anti-Crash: Blocked long text'); continue; }
+          if (captionLen > 20000) { console.log('🛡️ Anti-Crash: Blocked long caption'); continue; }
+          if (mentions > 100) { console.log('🛡️ Anti-Crash: Blocked mass mention'); continue; }
+          if (msgSize > 200000) { console.log('🛡️ Anti-Crash: Blocked oversized msg'); continue; }
+        } catch (e) {
+          console.log('Anti-Crash check error:', e.message);
+        }
+      }
+      // ===== END ANTI-CRASH =====
+
       if (m.key.fromMe && !text.startsWith(".")) continue;
       if (settings.autoread) await sock.readMessages([m.key]).catch(()=>{});
 
@@ -221,6 +241,36 @@ async function startBot(number) {
       const cmd = args[0].toLowerCase();
       const arg = args[1]?.toLowerCase();
 
+      // ===== AUTO-REACT TO COMMAND MESSAGE =====
+      try {
+        const reactMap = {
+          menu: '📜',
+          ping: '🏓',
+          alive: '✅',
+          owner: '👑',
+          vv: '👀',
+          vv2: '👀',
+          sticker: '🎨',
+          play: '🎵',
+          song: '🎵',
+          tiktok: '🎬',
+          ai: '🤖',
+          gpt: '🤖',
+          chatbot: '🤖',
+          tagall: '📢',
+          kick: '👢',
+          anticrash: '🛡️',
+          antilink: '🔗',
+          antidelete: '🛡️',
+          botimage: '🤖',
+          botpic: '🤖',
+          botimg: '🤖',
+        };
+        const emoji = reactMap[cmd] || '🔥';
+        await sock.sendMessage(from, { react: { text: emoji, key: m.key } }).catch(()=>{});
+      } catch {}
+      // ===== END AUTO-REACT =====
+
       // --- CHECK PLUGINS FIRST ---
       const plugin = commands.get(cmd);
       if (plugin) {
@@ -260,6 +310,7 @@ async function startBot(number) {
       if (cmd === 'antibot') { settings.antibot = arg === 'on'; await reply(`Antibot ${settings.antibot ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'autoread') { settings.autoread = arg === 'on'; await reply(`AutoRead ${settings.autoread ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'alwaysonline') { settings.alwaysonline = arg === 'on'; await reply(`AlwaysOnline ${settings.alwaysonline ? 'ON ✅' : 'OFF ❌'}`); }
+      if (cmd === 'anticrash') { settings.anticrash = arg !== 'off'; global.antiCrash = settings.anticrash; await reply(`🛡️ Anti-Crash ${settings.anticrash ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); }
       if (cmd === 'vv' || cmd === 'vv2') {
         try {
@@ -304,6 +355,9 @@ async function startBot(number) {
             await sock.sendMessage(from, { sticker: buffer }, { quoted: m });
           }
         } catch(e){ await reply('Sticker failed: ' + e.message); }
+      }
+      } catch (err) {
+        console.log('Message handler error (anti-crash caught):', err.message);
       }
     }
   });

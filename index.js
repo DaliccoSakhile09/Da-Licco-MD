@@ -329,14 +329,28 @@ app.post('/pair', async (req, res) => {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));
 
-// ✅ AUTO-START ALL PAIRED NUMBERS, NOT JUST OWNER
+// ✅ AUTO-START ONLY PAIRED NUMBERS, NOT OWNER
+// OWNER (27786436908 - personal) is for control only, NEVER auto-start / link it
 async function autoStartAll() {
   const sessionsDir = path.join(__dirname, 'sessions');
   await fs.ensureDir(sessionsDir);
-  const folders = fs.readdirSync(sessionsDir).filter(f => {
+  let folders = fs.readdirSync(sessionsDir).filter(f => {
     try { return fs.statSync(path.join(sessionsDir, f)).isDirectory(); } catch { return false; }
   });
-  if (!folders.includes(OWNER)) folders.unshift(OWNER);
+  // FIXED: Remove OWNER from auto-start list if it somehow got in there
+  // And only start folders that actually have creds (paired)
+  folders = folders.filter(num => {
+    if (num === OWNER) {
+      console.log(`⏭️ Skipping OWNER ${OWNER} - owner is not a bot session`);
+      return false;
+    }
+    const credsPath = path.join(sessionsDir, num, 'creds.json');
+    if (!fs.existsSync(credsPath)) {
+      console.log(`⏭️ Skipping ${num} - no creds.json yet (not paired)`);
+      return false;
+    }
+    return true;
+  });
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) {
     try {
@@ -348,4 +362,4 @@ async function autoStartAll() {
     }
   }
 }
-autoStartAll(); 
+autoStartAll();

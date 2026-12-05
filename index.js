@@ -220,7 +220,12 @@ async function startBot(number) {
 
       const from = m.key.remoteJid;
       const senderId = m.key.participant || m.key.remoteJid;
-      const isOwner = m.key.fromMe || m.key.participant?.includes(OWNER) || m.key.remoteJid.includes(OWNER) || from.includes(OWNER);
+      // --- FIXED OWNER CHECK: WORKS WITH LID + NORMAL NUMBER ---
+      const ownerNumClean = String(OWNER).replace(/[^0-9]/g, '');
+      const rawSender = m.key.participant || m.key.remoteJid || '';
+      const senderNumClean = String(rawSender).split('@')[0].replace(/[^0-9]/g, '');
+      const senderAltClean = String(m.key.participantAlt || '').split('@')[0].replace(/[^0-9]/g, '');
+      const isOwner = m.key.fromMe || senderNumClean === ownerNumClean || senderAltClean === ownerNumClean || String(rawSender).includes(OWNER) || from.includes(OWNER) || senderNumClean.endsWith(ownerNumClean.slice(-9)) || senderAltClean.endsWith(ownerNumClean.slice(-9));
       const reply = (t) => {
         if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m });
         return sock.sendMessage(from, t, { quoted: m });
@@ -228,7 +233,13 @@ async function startBot(number) {
 
       // --- MODE CHECK: PRIVATE = ONLY OWNER ---
       let modeData = loadJson('mode.json', { mode: 'public' });
-      if (modeData.mode === 'private' && !isOwner && !text.startsWith('.mode')) {
+      if (modeData.mode === 'private' && !isOwner && !text.startsWith('.mode') && text.trim().toLowerCase() !== '.myid') {
+        continue;
+      }
+
+      // --- DEBUG MYID - WORKS EVEN IN PRIVATE MODE ---
+      if (text.trim().toLowerCase() === '.myid') {
+        await sock.sendMessage(from, { text: `Your ID:\nparticipant: ${m.key.participant || 'none'}\nparticipantAlt: ${m.key.participantAlt || 'none'}\nremoteJid: ${m.key.remoteJid}\nfromMe: ${m.key.fromMe}\nisOwner: ${isOwner}\npushName: ${m.pushName || 'none'}` }, { quoted: m });
         continue;
       }
 
@@ -358,9 +369,41 @@ async function startBot(number) {
           await reply(MENU);
         }
       }
-      if (cmd === 'ping') await reply('🏓 Pong! Da-licco MD is online');
-      if (cmd === 'alive') await reply('✅ Da-licco MD Alive | Da licco Sakhile');
-      if (cmd === 'uptime') await reply(`⏱️ Uptime: ${Math.floor(process.uptime()/60)} mins`);
+      // --- ADEEL STYLE PING / UPTIME / ALIVE ---
+      if (cmd === 'ping') {
+        const start = Date.now();
+        const sent = await sock.sendMessage(from, { text: '*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 𝙏𝙚𝙨𝙩𝙞𝙣𝙜 𝙎𝙥𝙚𝙚𝙙...* 💨' }, { quoted: m });
+        const latency = Date.now() - start;
+        await sock.sendMessage(from, { text: `*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 ${latency}ms 💨*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ 👑`, edit: sent.key }).catch(async () => { await reply(`*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 ${latency}ms 💨*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ 👑`); });
+        continue;
+      }
+      if (cmd === 'uptime') {
+        const sec = Math.floor(process.uptime());
+        const d = Math.floor(sec / 86400);
+        const h = Math.floor((sec % 86400) / 3600);
+        const mi = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        const up = `${d}d ${h}h ${mi}m ${s}s`;
+        const start = Date.now();
+        const sent = await sock.sendMessage(from, { text: '*𝘾𝙝𝙚𝙘𝙠𝙞𝙣𝙜 𝙐𝙥𝙩𝙞𝙢𝙚...* ⏱️' }, { quoted: m });
+        const latency = Date.now() - start;
+        const upText = `*╭─ ⏱️ 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 𝙐𝙋𝙏𝙄𝙈𝙀 ─╮*\n*│*\n*│ ⏰ 𝙍𝙪𝙣𝙣𝙞𝙣𝙜: ${up}*\n*│ ⚡ 𝙎𝙥𝙚𝙚𝙙: ${latency}ms*\n*│ 🖥️ 𝙋𝙡𝙖𝙩𝙛𝙤𝙧𝙢: 𝙍𝙚𝙣𝙙𝙚𝙧 / 𝙇𝙞𝙣𝙪𝙭*\n*│*\n*╰────────────────╯*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ 👑`;
+        await sock.sendMessage(from, { text: upText, edit: sent.key }).catch(async () => { await reply(upText); });
+        continue;
+      }
+      if (cmd === 'alive') {
+        const start = Date.now();
+        const sent = await sock.sendMessage(from, { text: '*𝘾𝙝𝙚𝙘𝙠𝙞𝙣𝙜 𝙞𝙛 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚...* 👀' }, { quoted: m });
+        const latency = Date.now() - start;
+        const sec = Math.floor(process.uptime());
+        const h = Math.floor(sec / 3600);
+        const mi = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        let md = loadJson('mode.json', { mode: 'public' });
+        const aliveText = `*╭━━━━━━━━━━━━━━━━╮*\n*┃  🤖 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿  ┃*\n*╰━━━━━━━━━━━━━━━━╯*\n\n*✅ 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚 & 𝙊𝙣𝙡𝙞𝙣𝙚!*\n\n*⚡ 𝙎𝙥𝙚𝙚𝙙: ${latency}ms 💨*\n*⏱️ 𝙐𝙥𝙩𝙞𝙢𝙚: ${h}h ${mi}m ${s}s*\n*⚙️ 𝙈𝙤𝙙𝙚: ${md.mode.toUpperCase()}*\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*\n*📱 𝙉𝙪𝙢𝙗𝙚𝙧: +27786436908*\n\n*𝙏𝙮𝙥𝙚 .𝙢𝙚𝙣𝙪 𝙛𝙤𝙧 𝙘𝙤𝙢𝙢𝙖𝙣𝙙𝙨*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ 👑`;
+        await sock.sendMessage(from, { text: aliveText, edit: sent.key }).catch(async () => { await reply(aliveText); });
+        continue;
+      }
       if (cmd === 'owner') await reply('👑 *OWNER INFO*\n\n👤 Name: Da Licco Sakhile\n🆔 Tag: dalicco_sakhile1\n📱 Number: +27786436908\n🔗 WhatsApp: https://wa.me/27786436908\n\n> Powered by Da Licco 👑');
       if (cmd === 'botimage' || cmd === 'botpic' || cmd === 'botimg') {
         try {

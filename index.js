@@ -10,6 +10,7 @@ app.use(express.static('public'));
 const PORT = process.env.PORT || 3000;
 
 const OWNER = process.env.OWNER_NUMBER || "27786436908";
+const BOT_IMAGE_PATH = path.join(__dirname, 'IMG-20261116-WA0069.jpg');
 const sessions = new Map();
 let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false };
 global.welcomeGroups = global.welcomeGroups || new Set();
@@ -59,6 +60,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐛𝐥𝐨𝐜𝐤  .𝐮𝐧𝐛𝐥𝐨𝐜𝐤
 │ .𝐝𝐞𝐥  .𝐥𝐞𝐚𝐯𝐞
 │ .𝐩𝐢𝐧𝐠  .𝐚𝐥𝐢𝐯𝐞  .𝐮𝐩𝐭𝐢𝐦𝐞  .𝐦𝐞𝐧𝐮
+│ .𝐨𝐰𝐧𝐞𝐫  .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞
 ╰─────────────╯
 
 ╭─ 📥 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃 ──╮
@@ -151,7 +153,6 @@ async function startBot(number) {
     }
   });
 
-  // --- WELCOME / GOODBYE - THIS WAS MISSING ---
   sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
     try {
       const meta = await sock.groupMetadata(id).catch(()=>null);
@@ -184,7 +185,6 @@ async function startBot(number) {
       if (settings.antibot && m.key.remoteJid.endsWith('@g.us') && m.key.id.startsWith('BAE5')) {
         await sock.groupParticipantsUpdate(m.key.remoteJid, [m.key.participant], 'remove').catch(()=>{});
       }
-      // FIXED REGEX - was wa\\.me
       if (settings.antilink && m.key.remoteJid.endsWith('@g.us') && /https?:\/\/|wa\.me|t\.me/.test(text)) {
         await sock.sendMessage(m.key.remoteJid, { delete: m.key }).catch(()=>{});
         continue;
@@ -194,7 +194,6 @@ async function startBot(number) {
       const cmd = args[0].toLowerCase();
       const arg = args[1]?.toLowerCase();
       const from = m.key.remoteJid;
-      // FIXED isOwner - also checks fromMe
       const isOwner = m.key.fromMe || m.key.participant?.includes(OWNER) || m.key.remoteJid.includes(OWNER) || from.includes(OWNER);
       const reply = (t) => {
         if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m });
@@ -210,12 +209,26 @@ async function startBot(number) {
         continue;
       }
 
-      // --- OLD BUILT-IN COMMANDS (fallback) ---
+      // --- BUILT-IN COMMANDS ---
       if (cmd === 'menu') await reply(MENU);
       if (cmd === 'ping') await reply('🏓 Pong! Da-licco MD is online');
       if (cmd === 'alive') await reply('✅ Da-licco MD Alive | Da licco Sakhile');
       if (cmd === 'uptime') await reply(`⏱️ Uptime: ${Math.floor(process.uptime()/60)} mins`);
-      if (cmd === 'owner') await reply('Owner: dalicco_sakhile1 👑\nDev: Da licco Sakhile');
+
+      // ✅ FIXED OWNER - now shows number
+      if (cmd === 'owner') await reply('👑 *OWNER INFO*\n\n👤 Name: Da Licco Sakhile\n🆔 Tag: dalicco_sakhile1\n📱 Number: +27786436908\n🔗 WhatsApp: https://wa.me/27786436908\n\n> Powered by Da Licco 👑');
+
+      // ✅ BOTIMAGE - uses your uploaded pic
+      if (cmd === 'botimage' || cmd === 'botpic' || cmd === 'botimg') {
+        try {
+          const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH);
+          await sock.sendMessage(from, {
+            image: imgBuffer,
+            caption: `🤖 *DA-LICCO MD*\n\n👑 Owner: Da Licco Sakhile\n📱 Owner: +27786436908\n🔗 https://wa.me/27786436908\n\nType .menu to see commands`
+          }, { quoted: m });
+        } catch(e){ await reply('Botimage failed - file not found: ' + e.message); }
+      }
+
       if (cmd === 'antilink') { settings.antilink = arg === 'on'; await reply(`Antilink ${settings.antilink ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'antidelete') { settings.antidelete = arg === 'on'; await reply(`Antidelete ${settings.antidelete ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'antistatus') { settings.antistatus = arg === 'on'; await reply(`Antistatus ${settings.antistatus ? 'ON ✅' : 'OFF ❌'}`); }
@@ -225,7 +238,6 @@ async function startBot(number) {
       if (cmd === 'autoread') { settings.autoread = arg === 'on'; await reply(`AutoRead ${settings.autoread ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'alwaysonline') { settings.alwaysonline = arg === 'on'; await reply(`AlwaysOnline ${settings.alwaysonline ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); }
-      // FIXED VV - actually downloads and resends view-once
       if (cmd === 'vv' || cmd === 'vv2') {
         try {
           const q = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
@@ -277,7 +289,7 @@ async function startBot(number) {
   return sock;
 }
 
-function waitForSocketReady(sock, timeoutMs = 20000) {
+function waitForSocketReady(sock, timeoutMs = 60000) {
   return new Promise((resolve, reject) => {
     if (sock.ws && sock.ws.readyState === 1) return resolve(true);
     const timer = setTimeout(() => {
@@ -285,7 +297,7 @@ function waitForSocketReady(sock, timeoutMs = 20000) {
       reject(new Error('Socket did not open in time - Render is still waking up, try again'));
     }, timeoutMs);
     const onUpdate = (u) => {
-      if (u.connection === 'connecting' || u.qr) {
+      if (u.connection === 'connecting' || u.connection === 'open' || u.qr) {
         clearTimeout(timer);
         sock.ev.off('connection.update', onUpdate);
         resolve(true);
@@ -330,15 +342,12 @@ app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.ht
 app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));
 
 // ✅ AUTO-START ONLY PAIRED NUMBERS, NOT OWNER
-// OWNER (27786436908 - personal) is for control only, NEVER auto-start / link it
 async function autoStartAll() {
   const sessionsDir = path.join(__dirname, 'sessions');
   await fs.ensureDir(sessionsDir);
   let folders = fs.readdirSync(sessionsDir).filter(f => {
     try { return fs.statSync(path.join(sessionsDir, f)).isDirectory(); } catch { return false; }
   });
-  // FIXED: Remove OWNER from auto-start list if it somehow got in there
-  // And only start folders that actually have creds (paired)
   folders = folders.filter(num => {
     if (num === OWNER) {
       console.log(`⏭️ Skipping OWNER ${OWNER} - owner is not a bot session`);

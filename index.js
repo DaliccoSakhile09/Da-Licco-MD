@@ -11,13 +11,15 @@ const PORT = process.env.PORT || 3000;
 
 const OWNER = process.env.OWNER_NUMBER || "27786436908";
 const sessions = new Map();
-let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false };
+let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false };
+global.welcomeGroups = global.welcomeGroups || new Set();
+global.goodbyeGroups = global.goodbyeGroups || new Set();
 
 // --- PLUGINS LOADER ---
 const commands = new Map();
 const cmdDir = path.join(__dirname, 'commands');
 if (fs.existsSync(cmdDir)) {
-  for (const file of fs.readdirSync(cmdDir).filter(f => f.endsWith('.js'))) {
+  for (const file of fs.readdirSync(cmdDir).filter(f => f.endsWith('.js') && f !== 'ephoto-scraper.js')) {
     try {
       const cmd = require(path.join(cmdDir, file));
       if (cmd.name) {
@@ -65,14 +67,10 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 ╰────────────────╯
 
 ╭─ 👥 𝐆𝐑𝐎𝐔𝐏 ──╮
-│ .𝐤𝐢𝐜𝐤  .𝐚𝐝𝐝  .𝐭𝐚𝐠𝐚𝐥𝐥
-│ .𝐩𝐫𝐨𝐦𝐨𝐭𝐞  .𝐝𝐞𝐦𝐨𝐭𝐞
-│ .𝐦𝐮𝐭𝐞  .𝐮𝐧𝐦𝐮𝐭𝐞
+│ .𝐭𝐚𝐠𝐚𝐥𝐥  .𝐭𝐚𝐠𝐚𝐝𝐦𝐢𝐧𝐬  .𝐤𝐢𝐜𝐤
 │ .𝐰𝐞𝐥𝐜𝐨𝐦𝐞  .𝐠𝐨𝐨𝐝𝐛𝐲𝐞
 │ .𝐚𝐜𝐜𝐞𝐩𝐭𝐚𝐥𝐥  .𝐫𝐞𝐣𝐞𝐜𝐭𝐚𝐥𝐥
-│ .𝐝𝐞𝐥𝐠𝐜𝐬𝐭𝐚𝐭𝐮𝐬  .𝐢𝐧𝐯𝐢𝐭𝐞
-│ .𝐜𝐥𝐨𝐬𝐞  .𝐨𝐩𝐞𝐧
-│ .𝐭𝐚𝐠𝐚𝐝𝐦𝐢𝐧𝐬  .𝐡𝐢𝐝𝐞𝐭𝐚𝐠
+│ .𝐝𝐞𝐥𝐠𝐜𝐬𝐭𝐚𝐭𝐮𝐬
 ╰─────────────╯
 
 ╭─ 🛠️ 𝐓𝐎𝐎𝐋𝐒 ──╮
@@ -137,14 +135,12 @@ async function startBot(number) {
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const isLoggedOut = statusCode === DisconnectReason.loggedOut;
       const isRegistered = sock.authState.creds.registered;
-
       if (isLoggedOut) {
         console.log(`❌ ${number} LOGGED OUT - clearing session`);
         sessions.delete(number);
         fs.remove(sessionPath).catch(()=>{});
         return;
       }
-
       if (isRegistered) {
         console.log(`🔄 ${number} disconnected, reconnecting...`);
         sessions.delete(number);
@@ -153,6 +149,23 @@ async function startBot(number) {
         console.log(`⏳ ${number} not linked yet, keeping session for pairing`);
       }
     }
+  });
+
+  // --- WELCOME / GOODBYE - THIS WAS MISSING ---
+  sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
+    try {
+      const meta = await sock.groupMetadata(id).catch(()=>null);
+      const groupName = meta?.subject || 'this group';
+      for (const p of participants) {
+        const tag = '@' + p.split('@')[0];
+        if (action === 'add' && global.welcomeGroups.has(id)) {
+          await sock.sendMessage(id, { text: `👋 Welcome ${tag} to *${groupName}*!\nType .menu to see commands`, mentions: [p] });
+        }
+        if (action === 'remove' && global.goodbyeGroups.has(id)) {
+          await sock.sendMessage(id, { text: `👋 Goodbye ${tag}, we will miss you!`, mentions: [p] });
+        }
+      }
+    } catch(e){ console.log('welcome error', e.message); }
   });
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
@@ -164,17 +177,15 @@ async function startBot(number) {
       }
       if (!m.message) continue;
 
-      // Get text first so we can check if YOU sent a command
       const text = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || "";
-
-      // If it's from you (fromMe), only allow it if it's a command like .weather, .vv
-      // If it's NOT a command, skip it - that's the bot talking to itself
       if (m.key.fromMe && !text.startsWith(".")) continue;
+      if (settings.autoread) await sock.readMessages([m.key]).catch(()=>{});
 
       if (settings.antibot && m.key.remoteJid.endsWith('@g.us') && m.key.id.startsWith('BAE5')) {
         await sock.groupParticipantsUpdate(m.key.remoteJid, [m.key.participant], 'remove').catch(()=>{});
       }
-      if (settings.antilink && m.key.remoteJid.endsWith('@g.us') && /https?:\/\/|wa\\.me|t\\.me/.test(text)) {
+      // FIXED REGEX - was wa\\.me
+      if (settings.antilink && m.key.remoteJid.endsWith('@g.us') && /https?:\/\/|wa\.me|t\.me/.test(text)) {
         await sock.sendMessage(m.key.remoteJid, { delete: m.key }).catch(()=>{});
         continue;
       }
@@ -183,7 +194,8 @@ async function startBot(number) {
       const cmd = args[0].toLowerCase();
       const arg = args[1]?.toLowerCase();
       const from = m.key.remoteJid;
-      const isOwner = m.key.participant?.includes(OWNER) || m.key.remoteJid.includes(OWNER) || from.includes(OWNER);
+      // FIXED isOwner - also checks fromMe
+      const isOwner = m.key.fromMe || m.key.participant?.includes(OWNER) || m.key.remoteJid.includes(OWNER) || from.includes(OWNER);
       const reply = (t) => {
         if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m });
         return sock.sendMessage(from, t, { quoted: m });
@@ -211,11 +223,30 @@ async function startBot(number) {
       if (cmd === 'autoreact') { settings.autoreact = arg === 'on'; await reply(`AutoReact ${settings.autoreact ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'antibot') { settings.antibot = arg === 'on'; await reply(`Antibot ${settings.antibot ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'autoread') { settings.autoread = arg === 'on'; await reply(`AutoRead ${settings.autoread ? 'ON ✅' : 'OFF ❌'}`); }
+      if (cmd === 'alwaysonline') { settings.alwaysonline = arg === 'on'; await reply(`AlwaysOnline ${settings.alwaysonline ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); }
+      // FIXED VV - actually downloads and resends view-once
       if (cmd === 'vv' || cmd === 'vv2') {
-        let q = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
-        if (q?.viewOnceMessageV2 || q?.viewOnceMessage) await reply('View Once opened — check forwarded media (vv needs quoted view-once)');
-        else await reply('Reply to a View Once photo/video with .vv');
+        try {
+          const q = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
+          const vo = q?.viewOnceMessageV2 || q?.viewOnceMessage || q?.viewOnceMessageV2Extension;
+          const inner = vo?.message;
+          const imgMsg = inner?.imageMessage;
+          const vidMsg = inner?.videoMessage;
+          if (!imgMsg && !vidMsg) { await reply('Reply to a View Once photo/video with .vv'); continue; }
+          if (imgMsg) {
+            const stream = await downloadContentFromMessage(imgMsg, 'image');
+            let buf = Buffer.from([]);
+            for await (const c of stream) buf = Buffer.concat([buf, c]);
+            await sock.sendMessage(from, { image: buf, caption: '👀 View Once opened' }, { quoted: m });
+          }
+          if (vidMsg) {
+            const stream = await downloadContentFromMessage(vidMsg, 'video');
+            let buf = Buffer.from([]);
+            for await (const c of stream) buf = Buffer.concat([buf, c]);
+            await sock.sendMessage(from, { video: buf, caption: '👀 View Once opened' }, { quoted: m });
+          }
+        } catch(e){ await reply('VV failed: ' + e.message); }
       }
       if (cmd === 'tagall' && from.endsWith('@g.us')) {
         const meta = await sock.groupMetadata(from); const mentions = meta.participants.map(p=>p.id);
@@ -269,18 +300,15 @@ app.post('/pair', async (req, res) => {
     let { number } = req.body;
     number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
-
     let sock = sessions.get(number);
     if (sock && (!sock.ws || sock.ws.readyState === 3)) {
       sessions.delete(number);
       sock = null;
     }
     if (!sock) sock = await startBot(number);
-
     if (sock.authState.creds.registered) {
       return res.json({ success: 'Already linked' });
     }
-
     try {
       await waitForSocketReady(sock);
       await new Promise(r => setTimeout(r, 1000));

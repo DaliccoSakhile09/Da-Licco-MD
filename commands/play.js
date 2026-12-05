@@ -1,44 +1,48 @@
-const axios = require('axios');
-const ytSearch = require('yt-search');
+const fs = require('fs-extra');
+const path = require('path');
+const yts = require('yt-search');
+const ytdl = require('@distube/ytdl-core');
 
 module.exports = {
   name: 'play',
-  alias: ['song', 'mp3'],
-  async execute({ sock, from, m, reply, args }) {
-    const query = args.join(' ');
-    if (!query) return reply('Usage: .play <song name>\nExample: .play central cee midnight drip');
+  alias: ['song', 'music'],
+  async execute({ sock, from, m, reply, args, body }) {
+    const query = body.slice(5).trim() || args.slice(1).join(' ');
+    if (!query) return reply('🎵 Usage: .play Amablesser by Mlindo the Vocalist');
 
     try {
-      await reply('🔎 Searching...');
-      const search = await ytSearch(query);
+      await reply('🔍 Searching...');
+      const search = await yts(query);
       const video = search.videos[0];
-      if (!video) return reply('❌ Not found');
+      if (!video) return reply('❌ No results found for: ' + query);
 
-      await reply(`🎵 Downloading: ${video.title}\n⏱️ ${video.timestamp} | 👁️ ${video.views}`);
+      const tmp = path.join(__dirname, '../tmp');
+      await fs.ensureDir(tmp);
+      const filePath = path.join(tmp, `${Date.now()}.mp3`);
 
-      const url = video.url;
-      let audioUrl = null;
+      await reply(`🎵 Downloading: *${video.title}*\n⏱️ ${video.timestamp} | 👁️ ${video.views}`);
 
-      // Try API 1
-      try {
-        const r1 = await axios.get(`https://api.vreden.my.id/api/ytmp3?url=${encodeURIComponent(url)}`, { timeout: 20000 });
-        audioUrl = r1.data?.result?.download?.url || r1.data?.result?.url || r1.data?.download;
-      } catch {}
+      const stream = ytdl(video.url, { filter: 'audioonly', quality: 'highestaudio' });
+      const writeStream = fs.createWriteStream(filePath);
+      stream.pipe(writeStream);
 
-      // Try API 2 if first failed
-      if (!audioUrl) {
-        try {
-          const r2 = await axios.get(`https://api.siputzx.my.id/api/d/ytmp3?url=${encodeURIComponent(url)}`, { timeout: 20000 });
-          audioUrl = r2.data?.data?.dl || r2.data?.data?.download || r2.data?.dl;
-        } catch {}
-      }
+      await new Promise((resolve, reject) => {
+        writeStream.on('finish', resolve);
+        writeStream.on('error', reject);
+        stream.on('error', reject);
+      });
 
-      if (!audioUrl) return reply('❌ Download API failed, try again in 1 min');
+      await sock.sendMessage(from, {
+        audio: fs.readFileSync(filePath),
+        mimetype: 'audio/mp4',
+        fileName: `${video.title}.mp3`,
+        ptt: false
+      }, { quoted: m });
 
-      await sock.sendMessage(from, { audio: { url: audioUrl }, mimetype: 'audio/mpeg', fileName: `${video.title}.mp3` }, { quoted: m });
-
+      await fs.remove(filePath).catch(()=>{});
     } catch (e) {
-      await reply('Play failed ❌\n' + e.message);
+      console.log('Play error:', e);
+      await reply('❌ Play failed: ' + (e.message || 'song not found, try again'));
     }
   }
 };

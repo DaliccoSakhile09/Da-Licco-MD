@@ -48,8 +48,8 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 └────────────┘
 
 ╭─ ✨ 𝐀𝐈 ──╮
-│ .𝐚𝐢  .𝐠𝐩𝐭  .𝐠𝐞𝐦𝐢𝐧𝐢
-│ .𝐢𝐦𝐚𝐠𝐢𝐧𝐞  .𝐝𝐫𝐚𝐰
+│ .𝐚𝐢  .𝐠𝐩𝐭  .𝐜𝐡𝐚𝐭𝐛𝐨𝐭
+│ .𝐦𝐨𝐝𝐞  .𝐢𝐦𝐚𝐠𝐢𝐧𝐞  .𝐝𝐫𝐚𝐰
 ╰──────────╯
 
 ╭─ 👑 𝐎𝐖𝐍𝐄𝐑 ──╮
@@ -190,16 +190,36 @@ async function startBot(number) {
         await sock.sendMessage(m.key.remoteJid, { delete: m.key }).catch(()=>{});
         continue;
       }
-      if (!text.startsWith('.')) continue;
-      const args = text.slice(1).trim().split(' ');
-      const cmd = args[0].toLowerCase();
-      const arg = args[1]?.toLowerCase();
+
       const from = m.key.remoteJid;
       const isOwner = m.key.fromMe || m.key.participant?.includes(OWNER) || m.key.remoteJid.includes(OWNER) || from.includes(OWNER);
       const reply = (t) => {
         if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m });
         return sock.sendMessage(from, t, { quoted: m });
       };
+
+      // --- MODE CHECK: PRIVATE = ONLY OWNER ---
+      let modeData = { mode: 'public' };
+      try { modeData = JSON.parse(fs.readFileSync(path.join(__dirname, 'mode.json'))); } catch {}
+      if (modeData.mode === 'private' && !isOwner && !text.startsWith('.mode')) {
+        continue;
+      }
+
+      // --- AUTO CHATBOT: IF ON FOR THIS CHAT ---
+      let chatbotData = {};
+      try { chatbotData = JSON.parse(fs.readFileSync(path.join(__dirname, 'chatbot.json'))); } catch {}
+      if (chatbotData[from] === true && !text.startsWith('.') && text && !m.key.fromMe) {
+        try {
+          const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + text)}?model=openai`, { timeout: 30000 });
+          await sock.sendMessage(from, { text: res.data }, { quoted: m });
+        } catch {}
+        continue;
+      }
+
+      if (!text.startsWith('.')) continue;
+      const args = text.slice(1).trim().split(' ');
+      const cmd = args[0].toLowerCase();
+      const arg = args[1]?.toLowerCase();
 
       // --- CHECK PLUGINS FIRST ---
       const plugin = commands.get(cmd);
@@ -222,11 +242,7 @@ async function startBot(number) {
       if (cmd === 'ping') await reply('🏓 Pong! Da-licco MD is online');
       if (cmd === 'alive') await reply('✅ Da-licco MD Alive | Da licco Sakhile');
       if (cmd === 'uptime') await reply(`⏱️ Uptime: ${Math.floor(process.uptime()/60)} mins`);
-
-      // ✅ FIXED OWNER - now shows number
       if (cmd === 'owner') await reply('👑 *OWNER INFO*\n\n👤 Name: Da Licco Sakhile\n🆔 Tag: dalicco_sakhile1\n📱 Number: +27786436908\n🔗 WhatsApp: https://wa.me/27786436908\n\n> Powered by Da Licco 👑');
-
-      // ✅ BOTIMAGE - uses your uploaded pic
       if (cmd === 'botimage' || cmd === 'botpic' || cmd === 'botimg') {
         try {
           const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH);
@@ -236,7 +252,6 @@ async function startBot(number) {
           }, { quoted: m });
         } catch(e){ await reply('Botimage failed - file not found: ' + e.message); }
       }
-
       if (cmd === 'antilink') { settings.antilink = arg === 'on'; await reply(`Antilink ${settings.antilink ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'antidelete') { settings.antidelete = arg === 'on'; await reply(`Antidelete ${settings.antidelete ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'antistatus') { settings.antistatus = arg === 'on'; await reply(`Antistatus ${settings.antistatus ? 'ON ✅' : 'OFF ❌'}`); }
@@ -379,4 +394,4 @@ async function autoStartAll() {
     }
   }
 }
-autoStartAll();
+autoStartAll(); 

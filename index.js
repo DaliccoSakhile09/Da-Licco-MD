@@ -18,6 +18,10 @@ global.antiCrash = true;
 global.welcomeGroups = global.welcomeGroups || new Set();
 global.goodbyeGroups = global.goodbyeGroups || new Set();
 
+// --- HELPERS FOR MODE / CHATBOT / HEIST ---
+function loadJson(file, def){ try{ return JSON.parse(fs.readFileSync(path.join(__dirname, file))); }catch{ return def; } }
+function saveJson(file, data){ fs.writeFileSync(path.join(__dirname, file), JSON.stringify(data, null, 2)); }
+
 // --- PLUGINS LOADER ---
 const commands = new Map();
 const cmdDir = path.join(__dirname, 'commands');
@@ -64,6 +68,10 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐩𝐢𝐧𝐠  .𝐚𝐥𝐢𝐯𝐞  .𝐮𝐩𝐭𝐢𝐦𝐞  .𝐦𝐞𝐧𝐮
 │ .𝐨𝐰𝐧𝐞𝐫  .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞
 ╰─────────────╯
+
+╭─ 🎭 𝐆𝐀𝐌𝐄 ──╮
+│ .𝐡𝐞𝐢𝐬𝐭  .𝐛𝐚𝐥  .𝐝𝐚𝐢𝐥𝐲
+╰──────────╯
 
 ╭─ 📥 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃 ──╮
 │ .𝐩𝐥𝐚𝐲  .𝐬𝐨𝐧𝐠  .𝐭𝐢𝐤𝐭𝐨𝐤
@@ -189,7 +197,6 @@ async function startBot(number) {
           const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
           const captionLen = (m.message.imageMessage?.caption || m.message.videoMessage?.caption || '').length;
           const msgSize = JSON.stringify(m).length;
-
           if ((text || '').length > 50000) { console.log('🛡️ Anti-Crash: Blocked long text'); continue; }
           if (captionLen > 20000) { console.log('🛡️ Anti-Crash: Blocked long caption'); continue; }
           if (mentions > 100) { console.log('🛡️ Anti-Crash: Blocked mass mention'); continue; }
@@ -212,6 +219,7 @@ async function startBot(number) {
       }
 
       const from = m.key.remoteJid;
+      const senderId = m.key.participant || m.key.remoteJid;
       const isOwner = m.key.fromMe || m.key.participant?.includes(OWNER) || m.key.remoteJid.includes(OWNER) || from.includes(OWNER);
       const reply = (t) => {
         if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m });
@@ -219,15 +227,13 @@ async function startBot(number) {
       };
 
       // --- MODE CHECK: PRIVATE = ONLY OWNER ---
-      let modeData = { mode: 'public' };
-      try { modeData = JSON.parse(fs.readFileSync(path.join(__dirname, 'mode.json'))); } catch {}
+      let modeData = loadJson('mode.json', { mode: 'public' });
       if (modeData.mode === 'private' && !isOwner && !text.startsWith('.mode')) {
         continue;
       }
 
       // --- AUTO CHATBOT: IF ON FOR THIS CHAT ---
-      let chatbotData = {};
-      try { chatbotData = JSON.parse(fs.readFileSync(path.join(__dirname, 'chatbot.json'))); } catch {}
+      let chatbotData = loadJson('chatbot.json', {});
       if (chatbotData[from] === true && !text.startsWith('.') && text && !m.key.fromMe) {
         try {
           const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + text)}?model=openai`, { timeout: 30000 });
@@ -244,32 +250,95 @@ async function startBot(number) {
       // ===== AUTO-REACT TO COMMAND MESSAGE =====
       try {
         const reactMap = {
-          menu: '📜',
-          ping: '🏓',
-          alive: '✅',
-          owner: '👑',
-          vv: '👀',
-          vv2: '👀',
-          sticker: '🎨',
-          play: '🎵',
-          song: '🎵',
-          tiktok: '🎬',
-          ai: '🤖',
-          gpt: '🤖',
-          chatbot: '🤖',
-          tagall: '📢',
-          kick: '👢',
-          anticrash: '🛡️',
-          antilink: '🔗',
-          antidelete: '🛡️',
-          botimage: '🤖',
-          botpic: '🤖',
-          botimg: '🤖',
+          menu: '📜', ping: '🏓', alive: '✅', owner: '👑', vv: '👀', vv2: '👀',
+          sticker: '🎨', play: '🎵', song: '🎵', tiktok: '🎬', ai: '🤖', gpt: '🤖',
+          chatbot: '🤖', tagall: '📢', kick: '👢', anticrash: '🛡️', antilink: '🔗',
+          antidelete: '🛡️', botimage: '🤖', botpic: '🤖', botimg: '🤖',
+          heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️',
         };
         const emoji = reactMap[cmd] || '🔥';
         await sock.sendMessage(from, { react: { text: emoji, key: m.key } }).catch(()=>{});
       } catch {}
       // ===== END AUTO-REACT =====
+
+      // ===== BUILT-IN: MODE / CHATBOT / AI / HEIST / BAL / DAILY - BEFORE PLUGINS SO THEY ALWAYS WORK =====
+      if (cmd === 'mode') {
+        if (!isOwner) { await reply("❌ Only owner can change mode 👑"); continue; }
+        let md = loadJson('mode.json', { mode: 'public' });
+        if (arg === 'private') { md.mode = 'private'; saveJson('mode.json', md); await reply("🔒 Mode: PRIVATE\nOnly you can use me now."); continue; }
+        if (arg === 'public') { md.mode = 'public'; saveJson('mode.json', md); await reply("🌍 Mode: PUBLIC\nEveryone can use me now."); continue; }
+        await reply(`Current mode: ${md.mode.toUpperCase()}\n\n.mode public - Everyone\n.mode private - Only owner`);
+        continue;
+      }
+
+      if (cmd === 'chatbot' || cmd === 'autochat') {
+        let cd = loadJson('chatbot.json', {});
+        if (arg === 'on') { cd[from] = true; saveJson('chatbot.json', cd); await reply("✅ Chatbot ON 🤖\nI'll reply to everyone here."); continue; }
+        if (arg === 'off') { delete cd[from]; saveJson('chatbot.json', cd); await reply("❌ Chatbot OFF 😴\nUse `.ai hi` to chat."); continue; }
+        const st = cd[from] ? "ON ✅" : "OFF ❌";
+        await reply(`🤖 Chatbot is: ${st}\n\n.chatbot on - Turn on\n.chatbot off - Turn off`);
+        continue;
+      }
+
+      if (cmd === 'ai' || cmd === 'gpt' || cmd === 'ask' || cmd === 'chat') {
+        const prompt = args.slice(1).join(' ');
+        if (!prompt) { await reply("Ask me something bro 😎\nExample: `.ai who is the best in KZN?`"); continue; }
+        await reply("🧠 Thinking...");
+        try {
+          const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + prompt)}?model=openai`, { timeout: 30000 });
+          await reply(res.data);
+        } catch { await reply("❌ Brain lag, try again in 1 min"); }
+        continue;
+      }
+
+      if (cmd === 'heist' || cmd === 'rob' || cmd === 'steal') {
+        let eco = loadJson('economy.json', {});
+        let cool = loadJson('heist-cooldown.json', {});
+        if (!eco[senderId]) eco[senderId] = { coins: 1000 };
+        const now = Date.now();
+        const last = cool[senderId] || 0;
+        const wait = 5 * 60 * 1000;
+        if (now - last < wait) {
+          const left = Math.ceil((wait - (now - last)) / 60000);
+          await reply(`⏳ You just did a heist! Wait ${left} min(s) before you rob again. Police are watching 👀`);
+          continue;
+        }
+        cool[senderId] = now; saveJson('heist-cooldown.json', cool);
+        const success = Math.random() < 0.45;
+        const places = ['KFC Stanger', 'FNB Bank', 'Spar', 'Casino', 'Shoprite', "Da Licco's House"];
+        const place = places[Math.floor(Math.random() * places.length)];
+        if (success) {
+          const won = Math.floor(Math.random() * 4500) + 500;
+          eco[senderId].coins += won; saveJson('economy.json', eco);
+          await reply(`🎭 *HEIST SUCCESS!* 🎭\n\nYou robbed ${place} and escaped in a taxi! 🚕💨\n\n💰 Stolen: R${won}\n💼 Balance: R${eco[senderId].coins}`);
+        } else {
+          const lost = Math.floor(Math.random() * 800) + 200;
+          eco[senderId].coins = Math.max(0, eco[senderId].coins - lost); saveJson('economy.json', eco);
+          await reply(`🚨 *CAUGHT!* 🚨\n\nSAPS caught you at ${place}! You paid R${lost} bail.\n\n💼 Balance: R${eco[senderId].coins}\n😂 L for you bro`);
+        }
+        continue;
+      }
+
+      if (cmd === 'balance' || cmd === 'bal' || cmd === 'coins' || cmd === 'money') {
+        let eco = loadJson('economy.json', {});
+        const user = eco[senderId] || { coins: 1000 };
+        await reply(`💰 *YOUR BALANCE*\n\n💵 Coins: R${user.coins}\n👤 @${senderId.split('@')[0]}\n\nUse .heist to rob, .daily for free coins`);
+        continue;
+      }
+
+      if (cmd === 'daily') {
+        let eco = loadJson('economy.json', {});
+        let daily = loadJson('daily.json', {});
+        const now = Date.now();
+        const last = daily[senderId] || 0;
+        if (now - last < 24*60*60*1000) { await reply("❌ You already claimed today! Come back tomorrow."); continue; }
+        if (!eco[senderId]) eco[senderId] = { coins: 1000 };
+        eco[senderId].coins += 1000; daily[senderId] = now;
+        saveJson('economy.json', eco); saveJson('daily.json', daily);
+        await reply(`🎁 *DAILY REWARD!*\n\n+ R1000 coins!\n💼 Balance: R${eco[senderId].coins}`);
+        continue;
+      }
+      // ===== END BUILT-IN =====
 
       // --- CHECK PLUGINS FIRST ---
       const plugin = commands.get(cmd);

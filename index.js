@@ -17,6 +17,7 @@ let settings = { antilink: false, antidelete: false, antistatus: false, autoview
 global.antiCrash = true;
 global.welcomeGroups = global.welcomeGroups || new Set();
 global.goodbyeGroups = global.goodbyeGroups || new Set();
+global.viewOnceCache = global.viewOnceCache || new Map();
 
 // --- HELPERS FOR MODE / CHATBOT / HEIST ---
 function loadJson(file, def){ try{ return JSON.parse(fs.readFileSync(path.join(__dirname, file))); }catch{ return def; } }
@@ -163,17 +164,26 @@ async function startBot(number) {
     }
   });
 
+  // ===== WELCOME / GOODBYE WITH API IMAGE =====
   sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
     try {
       const meta = await sock.groupMetadata(id).catch(()=>null);
       const groupName = meta?.subject || 'this group';
       for (const p of participants) {
         const tag = '@' + p.split('@')[0];
+        let pp = '';
+        try { pp = await sock.profilePictureUrl(p, 'image'); } catch { pp = ''; }
         if (action === 'add' && global.welcomeGroups.has(id)) {
-          await sock.sendMessage(id, { text: `👋 Welcome ${tag} to *${groupName}*!\nType .menu to see commands`, mentions: [p] });
+          const url = `https://adeel-xtech-api.onrender.com/api/welcome-goodbye-image?name=${encodeURIComponent(tag)}&type=welcome&profile=${encodeURIComponent(pp)}&group=${encodeURIComponent(groupName)}`;
+          await sock.sendMessage(id, { image: { url }, caption: `👋 Welcome ${tag} to *${groupName}*!\nType .menu to see commands`, mentions: [p] }).catch(async () => {
+            await sock.sendMessage(id, { text: `👋 Welcome ${tag} to *${groupName}*!\nType .menu to see commands`, mentions: [p] });
+          });
         }
         if (action === 'remove' && global.goodbyeGroups.has(id)) {
-          await sock.sendMessage(id, { text: `👋 Goodbye ${tag}, we will miss you!`, mentions: [p] });
+          const url = `https://adeel-xtech-api.onrender.com/api/welcome-goodbye-image?name=${encodeURIComponent(tag)}&type=goodbye&profile=${encodeURIComponent(pp)}&group=${encodeURIComponent(groupName)}`;
+          await sock.sendMessage(id, { image: { url }, caption: `👋 Goodbye ${tag}, we will miss you!`, mentions: [p] }).catch(async () => {
+            await sock.sendMessage(id, { text: `👋 Goodbye ${tag}, we will miss you!`, mentions: [p] });
+          });
         }
       }
     } catch(e){ console.log('welcome error', e.message); }
@@ -182,6 +192,30 @@ async function startBot(number) {
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       try {
+      // ===== AUTO-SAVE VIEW ONCE - MUST BE FIRST =====
+      try {
+        const vo = m.message?.viewOnceMessageV2?.message || m.message?.viewOnceMessage?.message || m.message?.viewOnceMessageV2Extension?.message;
+        if (vo) {
+          const img = vo.imageMessage;
+          const vid = vo.videoMessage;
+          const aud = vo.audioMessage;
+          const type = img ? 'image' : vid ? 'video' : aud ? 'audio' : null;
+          const msgObj = img || vid || aud;
+          if (type && msgObj) {
+            const stream = await downloadContentFromMessage(msgObj, type);
+            let buf = Buffer.from([]);
+            for await (const c of stream) buf = Buffer.concat([buf, c]);
+            global.viewOnceCache.set(m.key.id, { type, buffer: buf });
+            console.log(`💾 Saved View Once ${type} - ID: ${m.key.id}`);
+            if (global.viewOnceCache.size > 20) {
+              const firstKey = global.viewOnceCache.keys().next().value;
+              global.viewOnceCache.delete(firstKey);
+            }
+          }
+        }
+      } catch(e) { console.log('Auto VV save failed:', e.message); }
+      // ===== END AUTO-SAVE =====
+
       if (m.key.remoteJid === 'status@broadcast') {
         if (settings.autoviewstatus) await sock.readMessages([m.key]).catch(()=>{});
         if (settings.autoreact) await sock.sendMessage(m.key.remoteJid, { react: { text: '🔥', key: m.key } }).catch(()=>{});
@@ -220,7 +254,6 @@ async function startBot(number) {
 
       const from = m.key.remoteJid;
       const senderId = m.key.participant || m.key.remoteJid;
-      // --- FIXED OWNER CHECK: WORKS WITH LID + NORMAL NUMBER ---
       const ownerNumClean = String(OWNER).replace(/[^0-9]/g, '');
       const rawSender = m.key.participant || m.key.remoteJid || '';
       const senderNumClean = String(rawSender).split('@')[0].replace(/[^0-9]/g, '');
@@ -231,19 +264,16 @@ async function startBot(number) {
         return sock.sendMessage(from, t, { quoted: m });
       };
 
-      // --- MODE CHECK: PRIVATE = ONLY OWNER ---
       let modeData = loadJson('mode.json', { mode: 'public' });
       if (modeData.mode === 'private' && !isOwner && !text.startsWith('.mode') && text.trim().toLowerCase() !== '.myid') {
         continue;
       }
 
-      // --- DEBUG MYID - WORKS EVEN IN PRIVATE MODE ---
       if (text.trim().toLowerCase() === '.myid') {
         await sock.sendMessage(from, { text: `Your ID:\nparticipant: ${m.key.participant || 'none'}\nparticipantAlt: ${m.key.participantAlt || 'none'}\nremoteJid: ${m.key.remoteJid}\nfromMe: ${m.key.fromMe}\nisOwner: ${isOwner}\npushName: ${m.pushName || 'none'}` }, { quoted: m });
         continue;
       }
 
-      // --- AUTO CHATBOT: IF ON FOR THIS CHAT ---
       let chatbotData = loadJson('chatbot.json', {});
       if (chatbotData[from] === true && !text.startsWith('.') && text && !m.key.fromMe) {
         try {
@@ -258,7 +288,6 @@ async function startBot(number) {
       const cmd = args[0].toLowerCase();
       const arg = args[1]?.toLowerCase();
 
-      // ===== AUTO-REACT TO COMMAND MESSAGE =====
       try {
         const reactMap = {
           menu: '📜', ping: '🏓', alive: '✅', owner: '👑', vv: '👀', vv2: '👀',
@@ -270,9 +299,7 @@ async function startBot(number) {
         const emoji = reactMap[cmd] || '🔥';
         await sock.sendMessage(from, { react: { text: emoji, key: m.key } }).catch(()=>{});
       } catch {}
-      // ===== END AUTO-REACT =====
 
-      // ===== BUILT-IN: MODE / CHATBOT / AI / HEIST / BAL / DAILY - BEFORE PLUGINS SO THEY ALWAYS WORK =====
       if (cmd === 'mode') {
         if (!isOwner) { await reply("❌ Only owner can change mode 👑"); continue; }
         let md = loadJson('mode.json', { mode: 'public' });
@@ -349,7 +376,6 @@ async function startBot(number) {
         await reply(`🎁 *DAILY REWARD!*\n\n+ R1000 coins!\n💼 Balance: R${eco[senderId].coins}`);
         continue;
       }
-      // ===== END BUILT-IN =====
 
       // --- CHECK PLUGINS FIRST ---
       const plugin = commands.get(cmd);
@@ -360,7 +386,6 @@ async function startBot(number) {
         continue;
       }
 
-      // --- BUILT-IN COMMANDS ---
       if (cmd === 'menu') {
         try {
           const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH);
@@ -369,7 +394,6 @@ async function startBot(number) {
           await reply(MENU);
         }
       }
-      // --- ADEEL STYLE PING / UPTIME / ALIVE ---
       if (cmd === 'ping') {
         const start = Date.now();
         const sent = await sock.sendMessage(from, { text: '*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 𝙏𝙚𝙨𝙩𝙞𝙣𝙜 𝙎𝙥𝙚𝙚𝙙...* 💨' }, { quoted: m });
@@ -404,7 +428,6 @@ async function startBot(number) {
         await sock.sendMessage(from, { text: aliveText, edit: sent.key }).catch(async () => { await reply(aliveText); });
         continue;
       }
-      // --- REPO COMMAND ---
       if (cmd === 'repo' || cmd === 'sc' || cmd === 'script' || cmd === 'source') {
         const repoText = `*╭━━━━━━━━━━━━━━━━╮*\n*┃  💻 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿  ┃*\n*╰━━━━━━━━━━━━━━━━╯*\n\n*📦 𝙍𝙀𝙋𝙊: 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿*\n\n*🔗 𝙇𝙞𝙣𝙠: https://github.com/DaliccoSakhile09/Da-Licco-MD*\n*⭐ 𝙎𝙩𝙖𝙧: 𝙋𝙡𝙚𝙖𝙨𝙚 𝙨𝙩𝙖𝙧 𝙩𝙝𝙚 𝙧𝙚𝙥𝙤*\n*🍴 𝙁𝙤𝙧𝙠: 𝙁𝙤𝙧𝙠 𝙖𝙣𝙙 𝙙𝙚𝙥𝙡𝙤𝙮 𝙮𝙤𝙪𝙧 𝙤𝙬𝙣*\n\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*\n*📱 𝙉𝙪𝙢𝙗𝙚𝙧: +27786436908*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ 👑`;
         try {
@@ -435,28 +458,7 @@ async function startBot(number) {
       if (cmd === 'alwaysonline') { settings.alwaysonline = arg === 'on'; await reply(`AlwaysOnline ${settings.alwaysonline ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'anticrash') { settings.anticrash = arg !== 'off'; global.antiCrash = settings.anticrash; await reply(`🛡️ Anti-Crash ${settings.anticrash ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); }
-      if (cmd === 'vv' || cmd === 'vv2') {
-        try {
-          const q = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
-          const vo = q?.viewOnceMessageV2 || q?.viewOnceMessage || q?.viewOnceMessageV2Extension;
-          const inner = vo?.message;
-          const imgMsg = inner?.imageMessage;
-          const vidMsg = inner?.videoMessage;
-          if (!imgMsg && !vidMsg) { await reply('Reply to a View Once photo/video with .vv'); continue; }
-          if (imgMsg) {
-            const stream = await downloadContentFromMessage(imgMsg, 'image');
-            let buf = Buffer.from([]);
-            for await (const c of stream) buf = Buffer.concat([buf, c]);
-            await sock.sendMessage(from, { image: buf, caption: '👀 View Once opened' }, { quoted: m });
-          }
-          if (vidMsg) {
-            const stream = await downloadContentFromMessage(vidMsg, 'video');
-            let buf = Buffer.from([]);
-            for await (const c of stream) buf = Buffer.concat([buf, c]);
-            await sock.sendMessage(from, { video: buf, caption: '👀 View Once opened' }, { quoted: m });
-          }
-        } catch(e){ await reply('VV failed: ' + e.message); }
-      }
+      // NOTE: OLD VV BLOCK DELETED - VV now handled by commands/vv.js plugin using cache
       if (cmd === 'tagall' && from.endsWith('@g.us')) {
         const meta = await sock.groupMetadata(from); const mentions = meta.participants.map(p=>p.id);
         await sock.sendMessage(from, { text: '📢 *TAG ALL*\n' + mentions.map(x=>'@'+x.split('@')[0]).join('\n'), mentions });
@@ -541,7 +543,6 @@ app.post('/pair', async (req, res) => {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));
 
-// ✅ AUTO-START ONLY PAIRED NUMBERS, NOT OWNER
 async function autoStartAll() {
   const sessionsDir = path.join(__dirname, 'sessions');
   await fs.ensureDir(sessionsDir);

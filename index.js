@@ -378,48 +378,37 @@ async function startBot(number) {
   return sock;
 }
 
-// ===== FIXED: wait for real WS open, not just "connecting" =====
-function waitForSocketReady(sock, timeoutMs = 20000) {
-  return new Promise((resolve, reject) => {
-    const start = Date.now();
-    const check = setInterval(() => {
-      if (sock.ws && sock.ws.readyState === 1) {
-        clearInterval(check);
-        return resolve(true);
-      }
-      if (Date.now() - start > timeoutMs) {
-        clearInterval(check);
-        return reject(new Error('Socket did not open in time - try again, Render is waking up'));
-      }
-    }, 500);
-  });
-}
-
-// ===== PAIR - FIXED: always fresh session, 3 sec wait =====
+// ===== PAIR - FIXED: NO waitForSocketReady, just sleep 5s + retry =====
 app.post('/pair', async (req, res) => {
   try {
     let { number } = req.body;
     number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
 
-    // If already linked and online, don't re-pair
     const existing = sessions.get(number);
     if (existing && existing.authState?.creds?.registered && existing.ws && existing.ws.readyState === 1) {
       return res.json({ success: 'Already linked - bot should be online.' });
     }
 
-    // Kill old socket + delete old creds so code is fresh
     if (existing) { try { existing.ws?.close(); } catch {} sessions.delete(number); }
     await fs.remove(path.join(__dirname, 'sessions', number)).catch(()=>{});
 
     const sock = await startBot(number);
 
-    await waitForSocketReady(sock);
-    await new Promise(r => setTimeout(r, 3000)); // IMPORTANT: wait 3s before requesting code
+    console.log(`⏳ Waiting 5s for socket ${number}...`);
+    await new Promise(r => setTimeout(r, 5000));
 
-    const code = await sock.requestPairingCode(number);
-    console.log(`Pair code for ${number}: ${code}`);
-    return res.json({ code });
+    try {
+      const code = await sock.requestPairingCode(number);
+      console.log(`Pair code for ${number}: ${code}`);
+      return res.json({ code });
+    } catch (e) {
+      console.log(`Retry pairing after error: ${e.message}`);
+      await new Promise(r => setTimeout(r, 3000));
+      const code2 = await sock.requestPairingCode(number);
+      console.log(`Pair code retry for ${number}: ${code2}`);
+      return res.json({ code: code2 });
+    }
   } catch (e) {
     console.log("PAIR ERROR:", e.message);
     return res.json({ error: e.message });

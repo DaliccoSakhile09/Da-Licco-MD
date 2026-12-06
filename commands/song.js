@@ -4,21 +4,21 @@ const yts = require('yt-search');
 module.exports = {
   name: 'song',
   execute: async ({ sock, from, m, reply, args }) => {
-    const q = args.join(' ');
-    if (!q) return reply('Usage: .song Asake - Why Love');
+    // YOUR index passes args = ['song', 'central', 'cee']
+    // So we MUST skip the first one
+    const q = args.slice(1).join(' ');
+    if (!q) return reply('Usage: .song Central Cee - Doja');
     await reply('⏳ Downloading song...');
 
     try {
       let url = q;
 
-      // If it's not a link, search for it
       if (!q.includes('youtu.be') && !q.includes('youtube.com')) {
         const search = await yts(q);
         if (!search.videos.length) return reply('Not found, try another name');
         url = search.videos[0].url;
       }
 
-      // Adeel API sleeps on Render, so we retry once
       let data;
       try {
         const res = await axios.get(
@@ -27,7 +27,7 @@ module.exports = {
         );
         data = res.data;
       } catch (firstErr) {
-        console.log('First try failed, retrying API (Render waking up)...');
+        console.log('First try failed, retrying API...');
         await new Promise(r => setTimeout(r, 5000));
         const res = await axios.get(
           `https://adeel-xtech-api.onrender.com/api/ytmp3?url=${encodeURIComponent(url)}`,
@@ -36,10 +36,8 @@ module.exports = {
         data = res.data;
       }
 
-      // DEBUG - check Render logs for this line
       console.log('SONG API RESPONSE:', JSON.stringify(data).slice(0, 2000));
 
-      // Handle every possible API shape
       const r = data.result || data.data || data;
       const audioUrl =
         r?.download_url ||

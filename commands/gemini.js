@@ -4,7 +4,9 @@ module.exports = {
   name: 'gemini',
   alias: [],
   async execute({ reply, args }) {
-    const q = args.slice(1).join(' ');
+    let q = args.join(' ');
+    if (q.toLowerCase().startsWith('gemini ')) q = q.slice(7);
+    q = q.trim();
     if (!q) return reply('Ask me something: .gemini who is the owner?');
 
     const lower = q.toLowerCase();
@@ -27,12 +29,21 @@ module.exports = {
       );
     }
 
-    // --- 2. NORMAL GEMINI MODE ---
+    // --- 2. NORMAL GEMINI MODE - YOUR API ---
     try {
-      const prompt = `You are DA-LICCO MD in Gemini mode, a WhatsApp bot created by Da licco Sakhile (username dalicco_sakhile1). You are Google Gemini style: smart, short, friendly, helpful. User question: ${q}`;
-      const res = await axios.get('https://text.pollinations.ai/' + encodeURIComponent(prompt));
-      await reply(res.data);
+      const res = await axios.get(`https://adeel-xtech-api.onrender.com/api/gemini?text=${encodeURIComponent(q)}`, { timeout: 60000 });
+      
+      // Your API can return different shapes, so we check all of them
+      const answer = res.data?.result?.response || res.data?.result?.answer || res.data?.result || res.data?.response || res.data?.answer || res.data?.data || res.data;
+      
+      if (!answer || typeof answer !== 'string') {
+        console.log('Gemini raw:', JSON.stringify(res.data).slice(0,500));
+        return reply('Gemini is busy, try again ❌');
+      }
+      
+      await reply(answer);
     } catch (e) {
+      console.log('Gemini error:', e.message);
       await reply('Gemini is busy, try again ❌');
     }
   }

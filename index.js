@@ -18,7 +18,7 @@ global.antiCrash = true;
 global.welcomeGroups = global.welcomeGroups || new Set();
 global.goodbyeGroups = global.goodbyeGroups || new Set();
 global.viewOnceCache = global.viewOnceCache || new Map();
-global.msgCache = global.msgCache || new Map(); // for antidelete
+global.msgCache = global.msgCache || new Map();
 
 function loadJson(file, def){ try{ return JSON.parse(fs.readFileSync(path.join(__dirname, file))); }catch{ return def; } }
 function saveJson(file, data){ fs.writeFileSync(path.join(__dirname, file), JSON.stringify(data, null, 2)); }
@@ -119,7 +119,8 @@ async function startBot(number) {
   try { const v = await fetchLatestBaileysVersion(); version = v.version; } catch { version = undefined; }
   const sock = makeWASocket({
     auth: state, version, logger: pino({ level: 'silent' }),
-    browser: Browsers.ubuntu('Chrome'), printQRInTerminal: false,
+    browser: Browsers.macOS('Desktop'),
+    printQRInTerminal: false,
     syncFullHistory: false, markOnlineOnConnect: true, generateHighQualityLinkPreview: true,
   });
   sock.ev.on('creds.update', saveCreds);
@@ -136,12 +137,10 @@ async function startBot(number) {
     }
   });
 
-  // ===== ANTI-DELETE (REAL) =====
   sock.ev.on('messages.update', async (updates) => {
     if (!settings.antidelete) return;
     for (const upd of updates) {
       try {
-        // WhatsApp sends update with messageStubType 1 = deleted, or message = null
         const isDeleted = upd.update?.messageStubType === 1 || upd.update?.message === null;
         if (!isDeleted) continue;
         const cached = global.msgCache.get(upd.key.id);
@@ -169,7 +168,6 @@ async function startBot(number) {
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       try {
-      // ===== REAL VV - AUTO SAVE =====
       try {
         const vo = m.message?.viewOnceMessageV2?.message || m.message?.viewOnceMessage?.message || m.message?.viewOnceMessageV2Extension?.message;
         if (vo) {
@@ -186,7 +184,6 @@ async function startBot(number) {
         }
       } catch(e) { console.log('Auto VV save failed:', e.message); }
 
-      // ===== ANTI-STATUS (REAL) + AUTO-VIEW =====
       if (m.key.remoteJid === 'status@broadcast') {
         if (settings.autoviewstatus) await sock.readMessages([m.key]).catch(()=>{});
         if (settings.autoreact) await sock.sendMessage(m.key.remoteJid, { react: { text: '🔥', key: m.key } }).catch(()=>{});
@@ -213,7 +210,6 @@ async function startBot(number) {
       if (!m.message) continue;
       const text = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || "";
 
-      // ===== SAVE FOR ANTI-DELETE =====
       if (settings.antidelete && m.key.id) {
         try {
           let buf = null, mtype = null;
@@ -224,7 +220,6 @@ async function startBot(number) {
         } catch {}
       }
 
-      // ===== ANTI-CRASH =====
       if (settings.anticrash !== false && global.antiCrash !== false) {
         try {
           const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
@@ -265,7 +260,6 @@ async function startBot(number) {
       const cmd = args[0].toLowerCase();
       const arg = args[1]?.toLowerCase();
 
-      // ===== AUTO-REACT =====
       try {
         const reactMap = { menu: '📜', ping: '🏓', alive: '✅', owner: '👑', vv: '👀', vv2: '👀', sticker: '🎨', play: '🎵', song: '🎵', tiktok: '🎬', ai: '🤖', gpt: '🤖', chatbot: '🤖', tagall: '📢', kick: '👢', anticrash: '🛡️', antilink: '🔗', antidelete: '🛡️', botimage: '🤖', botpic: '🤖', botimg: '🤖', heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️', repo: '💻', sc: '💻' };
         await sock.sendMessage(from, { react: { text: reactMap[cmd] || '🔥', key: m.key } }).catch(()=>{});
@@ -357,7 +351,6 @@ async function startBot(number) {
       if (cmd === 'alwaysonline') { settings.alwaysonline = arg === 'on'; await reply(`AlwaysOnline ${settings.alwaysonline ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'anticrash') { settings.anticrash = arg !== 'off'; global.antiCrash = settings.anticrash; await reply(`🛡️ Anti-Crash ${settings.anticrash ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); continue; }
-      // ===== VV FIXED - NO FALLBACK LEAK =====
       if (cmd === 'vv' || cmd === 'vv2') {
         try {
           const quotedId = m.message.extendedTextMessage?.contextInfo?.stanzaId;
@@ -385,50 +378,54 @@ async function startBot(number) {
   return sock;
 }
 
-function waitForSocketReady(sock, timeoutMs = 30000) {
+// ===== FIXED: wait for real WS open, not just "connecting" =====
+function waitForSocketReady(sock, timeoutMs = 20000) {
   return new Promise((resolve, reject) => {
-    if (sock.ws && sock.ws.readyState === 1) return resolve(true);
-    const timer = setTimeout(() => { sock.ev.off('connection.update', onUpdate); reject(new Error('Socket did not open in time - try again, Render is waking up')); }, timeoutMs);
-    const onUpdate = (u) => { if (u.connection === 'connecting' || u.connection === 'open' || u.qr) { clearTimeout(timer); sock.ev.off('connection.update', onUpdate); resolve(true); } };
-    sock.ev.on('connection.update', onUpdate);
+    const start = Date.now();
+    const check = setInterval(() => {
+      if (sock.ws && sock.ws.readyState === 1) {
+        clearInterval(check);
+        return resolve(true);
+      }
+      if (Date.now() - start > timeoutMs) {
+        clearInterval(check);
+        return reject(new Error('Socket did not open in time - try again, Render is waking up'));
+      }
+    }, 500);
   });
 }
 
-// ===== PAIR - FIXED: kills stale socket, allows re-pair =====
+// ===== PAIR - FIXED: always fresh session, 3 sec wait =====
 app.post('/pair', async (req, res) => {
   try {
-    let { number, force } = req.body;
+    let { number } = req.body;
     number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
-    let sock = sessions.get(number);
-    // FIX: if socket exists but NOT open (not readyState 1), kill it and make fresh one
-    if (sock && (!sock.ws || sock.ws.readyState !== 1)) {
-      console.log(`🧹 Clearing stale socket for ${number} state=${sock.ws?.readyState}`);
-      try { sock.ws?.close(); } catch {}
-      sessions.delete(number); sock = null;
-      // also clear creds if force re-pair
-      if (force) { await fs.remove(path.join(__dirname, 'sessions', number)).catch(()=>{}); }
+
+    // If already linked and online, don't re-pair
+    const existing = sessions.get(number);
+    if (existing && existing.authState?.creds?.registered && existing.ws && existing.ws.readyState === 1) {
+      return res.json({ success: 'Already linked - bot should be online.' });
     }
-    if (!sock) sock = await startBot(number);
-    // FIX: if already registered AND socket is open, say already linked. If registered but socket dead, allow re-pair
-    if (sock.authState.creds.registered && sock.ws && sock.ws.readyState === 1) {
-      return res.json({ success: 'Already linked - bot should be online. If not, use force:true to re-pair.' });
-    }
-    try {
-      await waitForSocketReady(sock);
-      await new Promise(r => setTimeout(r, 1000));
-      const code = await sock.requestPairingCode(number);
-      console.log(`Pair code for ${number}: ${code}`);
-      return res.json({ code });
-    } catch (e) {
-      console.log("PAIR ERROR:", e.message);
-      sessions.delete(number);
-      return res.json({ error: e.message + ' - Try again, or send force:true to clear session' });
-    }
-  } catch (e) { return res.json({ error: e.message || 'Server error' }); }
+
+    // Kill old socket + delete old creds so code is fresh
+    if (existing) { try { existing.ws?.close(); } catch {} sessions.delete(number); }
+    await fs.remove(path.join(__dirname, 'sessions', number)).catch(()=>{});
+
+    const sock = await startBot(number);
+
+    await waitForSocketReady(sock);
+    await new Promise(r => setTimeout(r, 3000)); // IMPORTANT: wait 3s before requesting code
+
+    const code = await sock.requestPairingCode(number);
+    console.log(`Pair code for ${number}: ${code}`);
+    return res.json({ code });
+  } catch (e) {
+    console.log("PAIR ERROR:", e.message);
+    return res.json({ error: e.message });
+  }
 });
 
-// NEW: clear session if pairing stuck
 app.post('/clear', async (req, res) => {
   try {
     let { number } = req.body; number = String(number).replace(/[^0-9]/g, '');
@@ -447,7 +444,6 @@ async function autoStartAll() {
   await fs.ensureDir(sessionsDir);
   let folders = fs.readdirSync(sessionsDir).filter(f => { try { return fs.statSync(path.join(sessionsDir, f)).isDirectory(); } catch { return false; } });
   folders = folders.filter(num => {
-    if (num === OWNER) return false;
     if (!fs.existsSync(path.join(sessionsDir, num, 'creds.json'))) return false;
     return true;
   });

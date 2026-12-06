@@ -110,7 +110,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 
 > ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ. ʀᴇʟɪᴀʙʟᴇ ʙʏ ᴅᴇsɪɢɴ.👑`;
 
-// ===== SOCKET PART - COPIED EXACTLY FROM 1ST CODE (WORKING SITE) =====
+// ===== SOCKET PART - FROM WORKING SITE, ONLY BROWSER CHANGED TO WINDOWS =====
 async function startBot(number) {
   if (sessions.has(number)) return sessions.get(number);
   const sessionPath = path.join(__dirname, 'sessions', number);
@@ -131,7 +131,7 @@ async function startBot(number) {
     auth: state,
     version: version,
     logger: pino({ level: 'silent' }),
-    browser: Browsers.ubuntu('Chrome'),
+    browser: Browsers.windows('Chrome'),
     printQRInTerminal: false,
     syncFullHistory: false,
     markOnlineOnConnect: true,
@@ -163,7 +163,6 @@ async function startBot(number) {
       }
     }
   });
-  // ===== END EXACT SOCKET PART - BIG BOT HANDLERS BELOW =====
 
   sock.ev.on('messages.update', async (updates) => {
     if (!settings.antidelete) return;
@@ -407,7 +406,6 @@ async function startBot(number) {
   return sock;
 }
 
-// FIXED: Wait for real socket ready, not blind setTimeout(5000) - COPIED EXACTLY FROM 1ST CODE
 function waitForSocketReady(sock, timeoutMs = 20000) {
   return new Promise((resolve, reject) => {
     if (sock.ws && sock.ws.readyState === 1) return resolve(true);
@@ -426,7 +424,6 @@ function waitForSocketReady(sock, timeoutMs = 20000) {
   });
 }
 
-// /pair - COPIED EXACTLY FROM 1ST CODE
 app.post('/pair', async (req, res) => {
   try {
     let { number } = req.body;

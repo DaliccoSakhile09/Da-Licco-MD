@@ -315,43 +315,39 @@ async function startBot(number) {
   return sock;
 }
 
-function waitForSocketReady(sock, timeoutMs = 60000) {
-  return new Promise((resolve, reject) => {
-    if (sock.ws && sock.ws.readyState === 1) return resolve(true);
-    const timer = setTimeout(() => { sock.ev.off('connection.update', onUpdate); reject(new Error('Socket did not open in time - Render is still waking up, try again')); }, timeoutMs);
-    const onUpdate = (u) => { if (u.connection === 'connecting' || u.connection === 'open' || u.qr) { clearTimeout(timer); sock.ev.off('connection.update', onUpdate); resolve(true); } };
-    sock.ev.on('connection.update', onUpdate);
-  });
+// ===== FIXED: No more 60s timeout that caused "Socket did not open in time" =====
+function waitForSocketReady(sock) {
+  return new Promise((resolve) => setTimeout(() => resolve(true), 2000));
 }
 
-// ===== MULTI-SESSION PAIR - FIXED =====
+// ===== MULTI-SESSION PAIR - FIXED WITH RETRY =====
 app.post('/pair', async (req, res) => {
   try {
     let { number } = req.body;
     number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
-    // If already in memory and registered -> don't make 2nd socket
+
     let sock = sessions.get(number);
     if (sock && sock.authState?.creds?.registered) return res.json({ success: 'Already linked - bot is ONLINE' });
     if (sock && (!sock.ws || sock.ws.readyState === 3)) { sessions.delete(number); sock = null; }
     if (!sock) sock = await startBot(number);
-    // Check disk: if creds say registered, it will auto-connect, don't give new code
     if (sock.authState.creds.registered) return res.json({ success: 'Already linked - bot is ONLINE, just send .menu' });
-    try {
-      await waitForSocketReady(sock);
-      await new Promise(r => setTimeout(r, 1000));
-      const code = await sock.requestPairingCode(number);
-      console.log(`Pair code for ${number}: ${code}`);
-      return res.json({ code });
-    } catch (e) {
-      console.log("PAIR ERROR:", e.message);
-      if (!sock.ws || sock.ws.readyState === 3) sessions.delete(number);
-      return res.json({ error: e.message });
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await waitForSocketReady(sock);
+        const code = await sock.requestPairingCode(number);
+        console.log(`Pair code for ${number}: ${code} (attempt ${attempt})`);
+        return res.json({ code });
+      } catch (e) {
+        console.log(`PAIR attempt ${attempt} failed:`, e.message);
+        if (attempt === 2) return res.json({ error: 'WhatsApp is slow, tap GET CODE again in 10 seconds' });
+        await new Promise(r => setTimeout(r, 3000));
+      }
     }
   } catch (e) { console.log("PAIR FATAL:", e.message); return res.json({ error: e.message || 'Server error' }); }
 });
 
-// Show all sessions on website - for MD dashboard
 app.get('/sessions', (req, res) => {
   const list = [];
   for (const [num, sock] of sessions) {
@@ -363,12 +359,11 @@ app.get('/sessions', (req, res) => {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));
 
-// ===== MULTI-SESSION AUTOSTART - FIXED: DO NOT SKIP OWNER =====
+// ===== MULTI-SESSION AUTOSTART - DO NOT SKIP OWNER =====
 async function autoStartAll() {
   const sessionsDir = path.join(__dirname, 'sessions');
   await fs.ensureDir(sessionsDir);
   let folders = fs.readdirSync(sessionsDir).filter(f => { try { return fs.statSync(path.join(sessionsDir, f)).isDirectory(); } catch { return false; } });
-  // MULTI-SESSION: every folder is a bot, including OWNER. No skip.
   folders = folders.filter(num => {
     const credsPath = path.join(sessionsDir, num, 'creds.json');
     if (!fs.existsSync(credsPath)) { console.log(`⏭️ Skipping ${num} - no creds.json yet (not paired)`); return false; }

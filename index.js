@@ -583,5 +583,4 @@ async function autoStartAll() {
     }
   }
 }
-autoStartAll(); 
- 
+autoStartAll();

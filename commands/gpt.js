@@ -2,9 +2,12 @@ const axios = require('axios');
 
 module.exports = {
   name: 'gpt',
-  alias: [],
+  alias: ['ai', 'chatgpt'],
   async execute({ reply, args }) {
-    const q = args.slice(1).join(' ');
+    let q = args.join(' ');
+    if (q.toLowerCase().startsWith('gpt ')) q = q.slice(4);
+    if (q.toLowerCase().startsWith('ai ')) q = q.slice(3);
+    q = q.trim();
     if (!q) return reply('Ask me something: .gpt who is the owner?');
 
     const lower = q.toLowerCase();
@@ -27,12 +30,20 @@ module.exports = {
       );
     }
 
-    // --- 2. NORMAL GPT ---
+    // --- 2. NORMAL GPT - YOUR API ---
     try {
-      const prompt = `You are DA-LICCO MD, a WhatsApp bot created by Da licco Sakhile (username dalicco_sakhile1). You are GPT mode, answer smart, short and friendly. User question: ${q}`;
-      const res = await axios.get('https://text.pollinations.ai/' + encodeURIComponent(prompt));
-      await reply(res.data);
+      const res = await axios.get(`https://adeel-xtech-api.onrender.com/api/gpt?q=${encodeURIComponent(q)}`, { timeout: 60000 });
+      
+      const answer = res.data?.result?.response || res.data?.result?.answer || res.data?.result || res.data?.response || res.data?.answer || res.data?.data || res.data;
+      
+      if (!answer || typeof answer !== 'string') {
+        console.log('GPT raw:', JSON.stringify(res.data).slice(0,500));
+        return reply('GPT is busy, try again ❌');
+      }
+      
+      await reply(answer);
     } catch (e) {
+      console.log('GPT error:', e.message);
       await reply('GPT is busy, try again ❌');
     }
   }

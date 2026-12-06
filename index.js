@@ -110,7 +110,6 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 
 > ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ. ʀᴇʟɪᴀʙʟᴇ ʙʏ ᴅᴇsɪɢɴ.👑`;
 
-// ===== SOCKET PART - FROM WORKING SITE, ONLY BROWSER CHANGED TO WINDOWS =====
 async function startBot(number) {
   if (sessions.has(number)) return sessions.get(number);
   const sessionPath = path.join(__dirname, 'sessions', number);
@@ -146,14 +145,12 @@ async function startBot(number) {
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const isLoggedOut = statusCode === DisconnectReason.loggedOut;
       const isRegistered = sock.authState.creds.registered;
-
       if (isLoggedOut) {
         console.log(`❌ ${number} LOGGED OUT - clearing session`);
         sessions.delete(number);
         fs.remove(sessionPath).catch(()=>{});
         return;
       }
-
       if (isRegistered) {
         console.log(`🔄 ${number} disconnected, reconnecting...`);
         sessions.delete(number);
@@ -195,8 +192,10 @@ async function startBot(number) {
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       try {
+      // ===== FIXED VV SAVER - unwraps ephemeralMessage =====
       try {
-        const vo = m.message?.viewOnceMessageV2?.message || m.message?.viewOnceMessage?.message || m.message?.viewOnceMessageV2Extension?.message;
+        let base = m.message?.ephemeralMessage?.message || m.message;
+        const vo = base?.viewOnceMessageV2?.message || base?.viewOnceMessage?.message || base?.viewOnceMessageV2Extension?.message || m.message?.viewOnceMessageV2?.message || m.message?.viewOnceMessage?.message;
         if (vo) {
           const img = vo.imageMessage; const vid = vo.videoMessage; const aud = vo.audioMessage;
           const type = img ? 'image' : vid ? 'video' : aud ? 'audio' : null;
@@ -206,6 +205,7 @@ async function startBot(number) {
             let buf = Buffer.from([]);
             for await (const c of stream) buf = Buffer.concat([buf, c]);
             global.viewOnceCache.set(m.key.id, { type, buffer: buf, from: m.key.remoteJid });
+            console.log('✅ VV SAVED:', m.key.id, type, buf.length);
             if (global.viewOnceCache.size > 20) { const firstKey = global.viewOnceCache.keys().next().value; global.viewOnceCache.delete(firstKey); }
           }
         }
@@ -338,7 +338,8 @@ async function startBot(number) {
       }
 
       const plugin = commands.get(cmd);
-      if (plugin) {
+      // FIX: Don't let a vv.js plugin block the built-in VV - skip plugin for vv/vv2
+      if (plugin && cmd !== 'vv' && cmd !== 'vv2') {
         try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }
         continue;
       }
@@ -378,11 +379,28 @@ async function startBot(number) {
       if (cmd === 'alwaysonline') { settings.alwaysonline = arg === 'on'; await reply(`AlwaysOnline ${settings.alwaysonline ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'anticrash') { settings.anticrash = arg !== 'off'; global.antiCrash = settings.anticrash; await reply(`🛡️ Anti-Crash ${settings.anticrash ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); continue; }
+      // ===== FIXED VV COMMAND =====
       if (cmd === 'vv' || cmd === 'vv2') {
         try {
           const quotedId = m.message.extendedTextMessage?.contextInfo?.stanzaId;
-          const data = quotedId ? global.viewOnceCache.get(quotedId) : null;
-          if (!data) { await reply('❌ No ViewOnce found.\nReply directly to the ViewOnce with .vv'); continue; }
+          const quotedMsg = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
+          console.log('VV TRY:', quotedId, 'cache size:', global.viewOnceCache.size, 'has quoted viewonce?', !!quotedMsg?.viewOnceMessageV2);
+          let data = quotedId ? global.viewOnceCache.get(quotedId) : null;
+          // Fallback: if quoted message itself is a ViewOnce in this same update, try to decode it directly
+          if (!data && quotedMsg) {
+            const vo2 = quotedMsg.viewOnceMessageV2?.message || quotedMsg.viewOnceMessage?.message || quotedMsg.viewOnceMessageV2Extension?.message;
+            if (vo2) {
+              const img2 = vo2.imageMessage; const vid2 = vo2.videoMessage; const aud2 = vo2.audioMessage;
+              const type2 = img2 ? 'image' : vid2 ? 'video' : aud2 ? 'audio' : null;
+              const obj2 = img2 || vid2 || aud2;
+              if (type2 && obj2) {
+                const stream = await downloadContentFromMessage(obj2, type2);
+                let buf = Buffer.from([]); for await (const c of stream) buf = Buffer.concat([buf, c]);
+                data = { type: type2, buffer: buf };
+              }
+            }
+          }
+          if (!data) { await reply('❌ No ViewOnce found.\nYou must REPLY directly to the ViewOnce with .vv, and bot must have been online when it was sent.'); continue; }
           if (data.type === 'image') await sock.sendMessage(from, { image: data.buffer, caption: '👀 ViewOnce recovered' }, { quoted: m });
           else if (data.type === 'video') await sock.sendMessage(from, { video: data.buffer, caption: '👀 ViewOnce recovered' }, { quoted: m });
           else if (data.type === 'audio') await sock.sendMessage(from, { audio: data.buffer, mimetype: 'audio/mp4', ptt: true }, { quoted: m });
@@ -429,18 +447,15 @@ app.post('/pair', async (req, res) => {
     let { number } = req.body;
     number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
-
     let sock = sessions.get(number);
     if (sock && (!sock.ws || sock.ws.readyState === 3)) {
       sessions.delete(number);
       sock = null;
     }
     if (!sock) sock = await startBot(number);
-
     if (sock.authState.creds.registered) {
       return res.json({ success: 'Already linked' });
     }
-
     try {
       await waitForSocketReady(sock);
       await new Promise(r => setTimeout(r, 1000));
@@ -482,4 +497,4 @@ async function autoStartAll() {
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) { try { await startBot(num); await new Promise(r => setTimeout(r, 1000)); } catch(e){ console.log(`❌ Failed ${num}:`, e.message); } }
 }
-autoStartAll();
+autoStartAll(); 

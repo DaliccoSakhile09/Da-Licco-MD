@@ -23,6 +23,7 @@ global.viewOnceCache = global.viewOnceCache || new Map();
 function loadJson(file, def){ try{ return JSON.parse(fs.readFileSync(path.join(__dirname, file))); }catch{ return def; } }
 function saveJson(file, data){ fs.writeFileSync(path.join(__dirname, file), JSON.stringify(data, null, 2)); }
 
+// ===== PLUGIN LOADER - NO STALK =====
 const commands = new Map();
 const cmdDir = path.join(__dirname, 'commands');
 if (fs.existsSync(cmdDir)) {
@@ -30,7 +31,6 @@ if (fs.existsSync(cmdDir)) {
     try {
       const cmd = require(path.join(cmdDir, file));
       if (cmd.name) {
-        // Extra guard: never load stalk commands even if filename is different
         if (cmd.name.toLowerCase().includes('stalk')) continue;
         commands.set(cmd.name, cmd);
         const aliases = cmd.alias || cmd.aliases || [];
@@ -157,6 +157,8 @@ async function startBot(number) {
       else { console.log(`⏳ ${number} not linked yet, keeping session for pairing`); }
     }
   });
+
+  // ===== NEW WELCOME / GOODBYE WITH IMAGE =====
   sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
     try {
       const meta = await sock.groupMetadata(id).catch(()=>null);
@@ -176,9 +178,11 @@ async function startBot(number) {
       }
     } catch(e){ console.log('welcome error', e.message); }
   });
+
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       try {
+      // ===== REAL VV - AUTO SAVE =====
       try {
         const vo = m.message?.viewOnceMessageV2?.message || m.message?.viewOnceMessage?.message || m.message?.viewOnceMessageV2Extension?.message;
         if (vo) {
@@ -195,6 +199,7 @@ async function startBot(number) {
           }
         }
       } catch(e) { console.log('Auto VV save failed:', e.message); }
+
       if (m.key.remoteJid === 'status@broadcast') {
         if (settings.autoviewstatus) await sock.readMessages([m.key]).catch(()=>{});
         if (settings.autoreact) await sock.sendMessage(m.key.remoteJid, { react: { text: '🔥', key: m.key } }).catch(()=>{});
@@ -202,6 +207,7 @@ async function startBot(number) {
       }
       if (!m.message) continue;
       const text = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || "";
+      // Anti-Crash
       if (settings.anticrash !== false && global.antiCrash !== false) {
         try {
           const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
@@ -211,7 +217,7 @@ async function startBot(number) {
           if (captionLen > 20000) { console.log('🛡️ Anti-Crash: Blocked long caption'); continue; }
           if (mentions > 100) { console.log('🛡️ Anti-Crash: Blocked mass mention'); continue; }
           if (msgSize > 200000) { console.log('🛡️ Anti-Crash: Blocked oversized msg'); continue; }
-        } catch(e) { console.log('Anti-Crash check error:', e.message); }
+        } catch(e) {}
       }
       if (m.key.fromMe && !text.startsWith(".")) continue;
       if (settings.autoread) await sock.readMessages([m.key]).catch(()=>{});
@@ -238,7 +244,7 @@ async function startBot(number) {
       let modeData = loadJson('mode.json', { mode: 'public' });
       if (modeData.mode === 'private' && !isOwner && cmd !== 'mode') continue;
 
-      // Block stalk even if user types it directly
+      // Block stalk
       if (cmd.includes('stalk')) { await reply('❌ Stalk commands are disabled'); continue; }
 
       if (cmd === 'mode') {
@@ -261,6 +267,7 @@ async function startBot(number) {
         try { const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + prompt)}?model=openai`, { timeout: 30000 }); await reply(res.data); } catch { await reply("❌ Brain lag, try again in 1 min"); }
         continue;
       }
+
       // ===== GAMES =====
       if (cmd === 'heist' || cmd === 'rob' || cmd === 'steal') {
         let eco = loadJson('economy.json', {}); let cool = loadJson('heist-cooldown.json', {});
@@ -284,11 +291,13 @@ async function startBot(number) {
         eco[senderId].coins += 1000; daily[senderId] = now; saveJson('economy.json', eco); saveJson('daily.json', daily);
         await reply(`🎁 *DAILY REWARD!*\n\n+ R1000 coins!\n💼 Balance: R${eco[senderId].coins}`); continue;
       }
+
       if (cmd === 'welcome') { if (arg === 'on') { global.welcomeGroups.add(from); await reply("✅ Welcome ON"); } else if (arg === 'off') { global.welcomeGroups.delete(from); await reply("❌ Welcome OFF"); } else await reply(`Welcome is: ${global.welcomeGroups.has(from) ? "ON ✅" : "OFF ❌"}\n.welcome on / off`); continue; }
       if (cmd === 'goodbye') { if (arg === 'on') { global.goodbyeGroups.add(from); await reply("✅ Goodbye ON"); } else if (arg === 'off') { global.goodbyeGroups.delete(from); await reply("❌ Goodbye OFF"); } else await reply(`Goodbye is: ${global.goodbyeGroups.has(from) ? "ON ✅" : "OFF ❌"}\n.goodbye on / off`); continue; }
       if (cmd === 'anticrash') { settings.anticrash = arg !== 'off'; global.antiCrash = settings.anticrash; await reply(`🛡️ Anti-Crash ${settings.anticrash ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'alwaysonline') { settings.alwaysonline = arg === 'on'; await reply(`AlwaysOnline ${settings.alwaysonline ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'myid') { await reply(`Your ID:\nparticipant: ${m.key.participant || 'none'}\nremoteJid: ${m.key.remoteJid}\nfromMe: ${m.key.fromMe}\nisOwner: ${isOwner}`); continue; }
+
       const plugin = commands.get(cmd);
       if (plugin) { try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ await reply('Error: ' + e.message).catch(()=>{}); } continue; }
 
@@ -296,6 +305,7 @@ async function startBot(number) {
         try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: MENU }, { quoted: m }); } catch(e) { await reply(MENU); }
         continue;
       }
+      // ===== FANCY PING =====
       if (cmd === 'ping') {
         const start = Date.now();
         const sent = await sock.sendMessage(from, { text: '*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 𝙏𝙚𝙨𝙩𝙞𝙣𝙜 𝙎𝙥𝙚𝙚𝙙...* 💨' }, { quoted: m });
@@ -303,6 +313,7 @@ async function startBot(number) {
         await sock.sendMessage(from, { text: `*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 ${latency}ms 💨*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ 👑`, edit: sent.key }).catch(async () => { await reply(`*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 ${latency}ms 💨*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ 👑`); });
         continue;
       }
+      // ===== FANCY UPTIME =====
       if (cmd === 'uptime') {
         const sec = Math.floor(process.uptime());
         const d = Math.floor(sec / 86400); const h = Math.floor((sec % 86400) / 3600); const mi = Math.floor((sec % 3600) / 60); const s = sec % 60;
@@ -314,6 +325,7 @@ async function startBot(number) {
         await sock.sendMessage(from, { text: upText, edit: sent.key }).catch(async () => { await reply(upText); });
         continue;
       }
+      // ===== FANCY ALIVE =====
       if (cmd === 'alive') {
         const start = Date.now();
         const sent = await sock.sendMessage(from, { text: '*𝘾𝙝𝙚𝙘𝙠𝙞𝙣𝙜 𝙞𝙛 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚...* 👀' }, { quoted: m });
@@ -343,6 +355,8 @@ async function startBot(number) {
       if (cmd === 'antibot') { settings.antibot = arg === 'on'; await reply(`Antibot ${settings.antibot ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'autoread') { settings.autoread = arg === 'on'; await reply(`AutoRead ${settings.autoread ? 'ON ✅' : 'OFF ❌'}`); }
       if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); }
+
+      // ===== REAL VV =====
       if (cmd === 'vv' || cmd === 'vv2') {
         const quotedId = m.message.extendedTextMessage?.contextInfo?.stanzaId;
         const cached = quotedId ? global.viewOnceCache.get(quotedId) : null;
@@ -378,11 +392,14 @@ async function startBot(number) {
   return sock;
 }
 
-function waitForSocketReady(sock) {
+// ===== FIXED: WAIT FOR REAL SOCKET - FOR FRESH DEPLOY WITH NO SESSION =====
+function waitForSocketReady(sock, timeoutMs = 20000) {
   return new Promise((resolve) => {
     if (sock.ws && sock.ws.readyState === 1) return resolve(true);
-    const timer = setTimeout(() => { sock.ev.off('connection.update', onUpdate); resolve(true); }, 15000);
-    const onUpdate = (u) => { if (u.connection === 'connecting' || u.connection === 'open' || u.qr) { clearTimeout(timer); sock.ev.off('connection.update', onUpdate); resolve(true); } };
+    let done = false;
+    const finish = () => { if (!done) { done = true; clearTimeout(timer); sock.ev.off('connection.update', onUpdate); resolve(true); } };
+    const timer = setTimeout(finish, timeoutMs);
+    const onUpdate = (u) => { if (u.connection === 'connecting' || u.connection === 'open' || u.qr) finish(); };
     sock.ev.on('connection.update', onUpdate);
   });
 }
@@ -392,24 +409,34 @@ app.post('/pair', async (req, res) => {
     let { number } = req.body;
     number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
-    let sock = sessions.get(number);
-    if (sock && sock.authState?.creds?.registered) return res.json({ success: 'Already linked - bot is ONLINE' });
-    if (sock && (!sock.ws || sock.ws.readyState === 3)) { sessions.delete(number); sock = null; }
-    if (!sock) sock = await startBot(number);
+
+    let oldSock = sessions.get(number);
+    if (oldSock && oldSock.authState?.creds?.registered) return res.json({ success: 'Already linked - bot is ONLINE' });
+
+    // Fresh socket every tap - Baileys only allows 1 code per socket
+    if (oldSock) { try { oldSock.ws?.close(); } catch {} try { oldSock.end?.(); } catch {} sessions.delete(number); await new Promise(r => setTimeout(r, 1500)); }
+
+    console.log(`🔄 Starting fresh socket for ${number} - no session yet`);
+    const sock = await startBot(number);
     if (sock.authState.creds.registered) return res.json({ success: 'Already linked' });
-    let lastErr = '';
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        await waitForSocketReady(sock);
-        await new Promise(r => setTimeout(r, 2000));
-        const code = await sock.requestPairingCode(number);
-        console.log(`✅ Pair code for ${number}: ${code} (attempt ${attempt})`);
-        return res.json({ code });
-      } catch (e) { lastErr = e.message || String(e); console.log(`❌ PAIR attempt ${attempt} failed for ${number}:`, lastErr); if (attempt < 3) await new Promise(r => setTimeout(r, 4000)); }
+
+    // MUST wait on fresh deploy - otherwise WhatsApp gives fake code = Couldn't link
+    console.log(`⏳ Waiting for WhatsApp handshake for ${number}...`);
+    await new Promise(r => setTimeout(r, 8000));
+    await waitForSocketReady(sock, 15000);
+    await new Promise(r => setTimeout(r, 2000));
+
+    if (!sock.ws || sock.ws.readyState === 3) { sessions.delete(number); return res.json({ error: 'Socket not connected yet - wait 30 sec and tap GET CODE again' }); }
+
+    try {
+      const code = await sock.requestPairingCode(number);
+      console.log(`✅ REAL Pair code for ${number}: ${code}`);
+      return res.json({ code });
+    } catch (e) {
+      console.log(`❌ Pair failed: ${e.message}`);
+      sessions.delete(number);
+      return res.json({ error: 'WhatsApp not ready yet: ' + e.message + ' | Wait 30 sec and try again' });
     }
-    sessions.delete(number);
-    try { await fs.remove(path.join(__dirname, 'sessions', number)); console.log(`🧹 Cleared broken session for ${number}`); } catch {}
-    return res.json({ error: 'REAL ERROR: ' + lastErr + ' | Broken session cleared, try GET CODE again' });
   } catch (e) { console.log("PAIR FATAL:", e.message); return res.json({ error: e.message || 'Server error' }); }
 });
 
@@ -425,7 +452,8 @@ app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));
 async function autoStartAll() {
   const sessionsDir = path.join(__dirname, 'sessions');
   await fs.ensureDir(sessionsDir);
-  let folders = fs.readdirSync(sessionsDir).filter(f => { try { return fs.statSync(path.join(sessionsDir, f)).isDirectory(); } catch { return false; } });
+  let folders = [];
+  try { folders = fs.readdirSync(sessionsDir).filter(f => { try { return fs.statSync(path.join(sessionsDir, f)).isDirectory(); } catch { return false; } }); } catch {}
   folders = folders.filter(num => {
     const credsPath = path.join(sessionsDir, num, 'creds.json');
     if (!fs.existsSync(credsPath)) { console.log(`⏭️ Skipping ${num} - no creds.json yet (not paired)`); return false; }

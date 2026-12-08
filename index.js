@@ -143,7 +143,21 @@ async function startBot(number) {
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', (u) => {
     const { connection, lastDisconnect } = u;
-    if (connection === 'open') console.log(`✅ ${number} ONLINE`);
+    if (connection === 'open') {
+      console.log(`✅ ${number} ONLINE`);
+      setTimeout(async () => {
+        try {
+          const botJid = number + '@s.whatsapp.net';
+          const caption = `🔱 *G4S | DA-LICCO MD — SYSTEM ONLINE* ✅\n\n━━━━━━━━━━━━━━━━━━\n👑 *Owner:* +27786436908\n🤖 *Bot:* +${number}\n🛡️ *Status:* CONNECTED & SECURED\n⚙️ *Mode:* PUBLIC\n🕒 *Time:* ${new Date().toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })}\n━━━━━━━━━━━━━━━━━━\n\nListen clearly. I am online now. No delays. No excuses. No nonsense.\n\nIf you have a problem, a suggestion, or you want something added — DM the owner directly. Don't spam groups.\n\nThis is G4S. We don't beg. We build. 👑\n\n> _Powered by Da Licco x G4S — Built from scratch. Reliable by design._`;
+          try {
+            const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH);
+            await sock.sendMessage(botJid, { image: imgBuffer, caption });
+          } catch(e) {
+            await sock.sendMessage(botJid, { text: caption });
+          }
+        } catch(e){ console.log('Connect msg failed:', e.message); }
+      }, 2000);
+    }
     if (connection === 'close') {
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const isLoggedOut = statusCode === DisconnectReason.loggedOut;
@@ -180,7 +194,6 @@ async function startBot(number) {
     }
   });
 
-  // ===== 🛡️ G4S ANTI-GCBAN - REAL MASS REMOVE DETECTION =====
   sock.ev.on('group-participants.update', async ({ id, participants, action, author }) => {
     try {
       if (settings.antigcban && author && action === 'remove') {
@@ -219,7 +232,6 @@ async function startBot(number) {
     } catch(e){ console.log('welcome / antigcban error', e.message); }
   });
 
-  // ===== 🛡️ G4S ANTI-GCBAN: GROUP SETTINGS CHANGED =====
   sock.ev.on('groups.update', async (updates) => {
     if (!settings.antigcban) return;
     for (const u of updates) {
@@ -246,7 +258,7 @@ async function startBot(number) {
             for await (const c of stream) buf = Buffer.concat([buf, c]);
             global.viewOnceCache.set(m.key.id, { type, buffer: buf, from: m.key.remoteJid });
             console.log('✅ VV SAVED:', m.key.id, type, buf.length);
-            if (global.viewOnceCache.size > 20) { const firstKey = global.viewOnceCache.keys().next().value; global.viewOnceCache.delete(firstKey); }
+            if (global.viewOnceCache.size > 100) { const firstKey = global.viewOnceCache.keys().next().value; global.viewOnceCache.delete(firstKey); }
           }
         }
       } catch(e) { console.log('Auto VV save failed:', e.message); }
@@ -276,7 +288,6 @@ async function startBot(number) {
       }
       if (!m.message) continue;
       const text = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || "";
-
       if (settings.antidelete && m.key.id) {
         try {
           let buf = null, mtype = null;
@@ -286,7 +297,6 @@ async function startBot(number) {
           if (global.msgCache.size > 100) { const k = global.msgCache.keys().next().value; global.msgCache.delete(k); }
         } catch {}
       }
-
       if (settings.anticrash !== false && global.antiCrash !== false) {
         try {
           const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
@@ -326,12 +336,10 @@ async function startBot(number) {
       const args = text.slice(1).trim().split(' ');
       const cmd = args[0].toLowerCase();
       const arg = args[1]?.toLowerCase();
-
       try {
         const reactMap = { menu: '📜', ping: '🏓', alive: '✅', owner: '👑', vv: '👀', vv2: '👀', sticker: '🎨', play: '🎵', song: '🎵', tiktok: '🎬', ai: '🤖', gpt: '🤖', chatbot: '🤖', tagall: '📢', kick: '👢', anticrash: '🛡️', antilink: '🔗', antidelete: '🛡️', botimage: '🤖', botpic: '🤖', botimg: '🤖', heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️', repo: '💻', sc: '💻', antigcban: '🛡️' };
         await sock.sendMessage(from, { react: { text: reactMap[cmd] || '🔥', key: m.key } }).catch(()=>{});
       } catch {}
-
       if (cmd === 'mode') {
         if (!isOwner) { await reply("❌ Only owner can change mode 👑"); continue; }
         let md = loadJson('mode.json', { mode: 'public' });
@@ -359,7 +367,7 @@ async function startBot(number) {
         if (now - last < wait) { await reply(`⏳ Wait ${Math.ceil((wait - (now - last))/60000)} min(s) before you rob again.`); continue; }
         cool[senderId] = now; saveJson('heist-cooldown.json', cool);
         const success = Math.random() < 0.45;
-        const places = ['KFC Stanger','FNB Bank','Spar','Casino','Shoprite',"Da Licco's House"];
+        const places = ['Richards Bay','FNB Bank','Spar','Casino','Shoprite',"Da Licco's House","Olwethu's Haulage"];
         const place = places[Math.floor(Math.random()*places.length)];
         if (success) { const won = Math.floor(Math.random()*4500)+500; eco[senderId].coins += won; saveJson('economy.json', eco); await reply(`🎭 *HEIST SUCCESS!*\nYou robbed ${place} 🚕💨\n💰 Stolen: R${won}\n💼 Balance: R${eco[senderId].coins}`); }
         else { const lost = Math.floor(Math.random()*800)+200; eco[senderId].coins = Math.max(0, eco[senderId].coins - lost); saveJson('economy.json', eco); await reply(`🚨 *CAUGHT!* 🚨\nSAPS caught you at ${place}! Paid R${lost} bail.\n💼 Balance: R${eco[senderId].coins}`); }
@@ -376,7 +384,6 @@ async function startBot(number) {
         eco[senderId].coins += 1000; daily[senderId] = now; saveJson('economy.json', eco); saveJson('daily.json', daily);
         await reply(`🎁 *DAILY REWARD!*\n+ R1000\n💼 Balance: R${eco[senderId].coins}`); continue;
       }
-
       const plugin = commands.get(cmd);
       if (plugin && cmd !== 'vv' && cmd !== 'vv2') {
         try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }
@@ -534,4 +541,4 @@ async function autoStartAll() {
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) { try { await startBot(num); await new Promise(r => setTimeout(r, 1000)); } catch(e){ console.log(`❌ Failed ${num}:`, e.message); } }
 }
-autoStartAll();
+autoStartAll(); 

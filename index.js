@@ -71,6 +71,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 
 ╭─ 🎭 𝐆𝐀𝐌𝐄 ──╮
 │ .𝐡𝐞𝐢𝐬𝐭  .𝐛𝐚𝐥  .𝐝𝐚𝐢𝐥𝐲
+│ .𝐡𝐚𝐮𝐥  .𝐭𝐚𝐱𝐢  .𝐬𝐥𝐨𝐭𝐬
 ╰──────────╯
 
 ╭─ 📥 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃 ──╮
@@ -337,7 +338,7 @@ async function startBot(number) {
       const cmd = args[0].toLowerCase();
       const arg = args[1]?.toLowerCase();
       try {
-        const reactMap = { menu: '📜', ping: '🏓', alive: '✅', owner: '👑', vv: '👀', vv2: '👀', sticker: '🎨', play: '🎵', song: '🎵', tiktok: '🎬', ai: '🤖', gpt: '🤖', chatbot: '🤖', tagall: '📢', kick: '👢', anticrash: '🛡️', antilink: '🔗', antidelete: '🛡️', botimage: '🤖', botpic: '🤖', botimg: '🤖', heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️', repo: '💻', sc: '💻', antigcban: '🛡️' };
+        const reactMap = { menu: '📜', ping: '🏓', alive: '✅', owner: '👑', vv: '👀', vv2: '👀', sticker: '🎨', play: '🎵', song: '🎵', tiktok: '🎬', ai: '🤖', gpt: '🤖', chatbot: '🤖', tagall: '📢', kick: '👢', anticrash: '🛡️', antilink: '🔗', antidelete: '🛡️', botimage: '🤖', botpic: '🤖', botimg: '🤖', heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️', repo: '💻', sc: '💻', antigcban: '🛡️', haul: '🚛', taxi: '🚕', slots: '🎰' };
         await sock.sendMessage(from, { react: { text: reactMap[cmd] || '🔥', key: m.key } }).catch(()=>{});
       } catch {}
       if (cmd === 'mode') {
@@ -383,6 +384,81 @@ async function startBot(number) {
         if (!eco[senderId]) eco[senderId] = { coins: 1000 };
         eco[senderId].coins += 1000; daily[senderId] = now; saveJson('economy.json', eco); saveJson('daily.json', daily);
         await reply(`🎁 *DAILY REWARD!*\n+ R1000\n💼 Balance: R${eco[senderId].coins}`); continue;
+      }
+      // ===== 🎮 G4S GAMES: HAUL + SLOTS + TAXI =====
+      if (cmd === 'haul') {
+        let eco = loadJson('economy.json', {}); let cool = loadJson('haul-cooldown.json', {});
+        if (!eco[senderId]) eco[senderId] = { coins: 1000 };
+        const now = Date.now(); const last = cool[senderId] || 0; const wait = 3*60*1000;
+        if (now - last < wait) { await reply(`⏳ Truck still loading bro. Wait ${Math.ceil((wait - (now - last))/60000)} min before next haul.`); continue; }
+        cool[senderId] = now; saveJson('haul-cooldown.json', cool);
+        const routes = [
+          "Olwethu's Haulage → Richards Bay",
+          "Richards Bay → Stanger",
+          "Stanger → Durban",
+          "Olwethu's Haulage → Richards Bay CBD",
+          "Richards Bay → Empangeni"
+        ];
+        const route = routes[Math.floor(Math.random()*routes.length)];
+        const fail = Math.random() < 0.25;
+        if (fail) {
+          const lost = Math.floor(Math.random()*500)+200;
+          eco[senderId].coins = Math.max(0, eco[senderId].coins - lost);
+          saveJson('economy.json', eco);
+          await reply(`🚛 *HAUL FAILED!*\nRoute: ${route}\n💥 Truck broke down! Paid R${lost} for repairs.\n💼 Balance: R${eco[senderId].coins}`);
+        } else {
+          const won = Math.floor(Math.random()*2500)+500;
+          eco[senderId].coins += won; saveJson('economy.json', eco);
+          await reply(`🚛 *HAUL SUCCESS! G4S LOGISTICS*\nRoute: ${route}\n📦 Load delivered clean.\n💰 Earned: R${won}\n💼 Balance: R${eco[senderId].coins}`);
+        }
+        continue;
+      }
+      if (cmd === 'taxi') {
+        let eco = loadJson('economy.json', {}); let cool = loadJson('taxi-cooldown.json', {});
+        if (!eco[senderId]) eco[senderId] = { coins: 1000 };
+        const now = Date.now(); const last = cool[senderId] || 0; const wait = 2*60*1000;
+        if (now - last < wait) { await reply(`⏳ Taxi still on trip. Wait ${Math.ceil((wait - (now - last))/60000)} min.`); continue; }
+        cool[senderId] = now; saveJson('taxi-cooldown.json', cool);
+        const trips = ["Stanger → Richards Bay", "Richards Bay → Stanger", "Stanger Rank → Beach", "KwaDukuza → Stanger"];
+        const trip = trips[Math.floor(Math.random()*trips.length)];
+        const roadblock = Math.random() < 0.3;
+        if (roadblock) {
+          const fine = Math.floor(Math.random()*400)+100;
+          eco[senderId].coins = Math.max(0, eco[senderId].coins - fine);
+          saveJson('economy.json', eco);
+          await reply(`🚕 *TAXI ROADBLOCK!*\nTrip: ${trip}\n🚨 SAPS stopped you! Fine: R${fine}\n💼 Balance: R${eco[senderId].coins}`);
+        } else {
+          const won = Math.floor(Math.random()*1200)+300;
+          eco[senderId].coins += won; saveJson('economy.json', eco);
+          await reply(`🚕 *TAXI TRIP DONE!*\nTrip: ${trip}\n👥 Passengers dropped, no drama.\n💰 Earned: R${won}\n💼 Balance: R${eco[senderId].coins}`);
+        }
+        continue;
+      }
+      if (cmd === 'slots' || cmd === 'slot') {
+        let eco = loadJson('economy.json', {});
+        if (!eco[senderId]) eco[senderId] = { coins: 1000 };
+        let bet = parseInt(args[1]) || 100;
+        if (args[1]?.toLowerCase() === 'all') bet = eco[senderId].coins;
+        if (bet <= 0) { await reply('Bet must be more than 0. Example: `.slots 100`'); continue; }
+        if (bet > eco[senderId].coins) { await reply(`❌ You only have R${eco[senderId].coins}. Bet less.`); continue; }
+        const symbols = ['🍒','🍋','🔔','💎','7️⃣','🚛','👑'];
+        const a = symbols[Math.floor(Math.random()*symbols.length)];
+        const b = symbols[Math.floor(Math.random()*symbols.length)];
+        const c = symbols[Math.floor(Math.random()*symbols.length)];
+        const line = `${a} | ${b} | ${c}`;
+        if (a === b && b === c) {
+          const won = bet * 5;
+          eco[senderId].coins += won; saveJson('economy.json', eco);
+          await reply(`🎰 *G4S SLOTS - JACKPOT!*\n\n${line}\n\n💰 Bet: R${bet}\n🏆 Won: R${won}\n💼 Balance: R${eco[senderId].coins}`);
+        } else if (a === b || b === c || a === c) {
+          const won = bet * 2;
+          eco[senderId].coins += won; saveJson('economy.json', eco);
+          await reply(`🎰 *G4S SLOTS - SMALL WIN!*\n\n${line}\n\n💰 Bet: R${bet}\n✅ Won: R${won}\n💼 Balance: R${eco[senderId].coins}`);
+        } else {
+          eco[senderId].coins -= bet; saveJson('economy.json', eco);
+          await reply(`🎰 *G4S SLOTS - LOST!*\n\n${line}\n\n💰 Bet: R${bet}\n❌ Lost: R${bet}\n💼 Balance: R${eco[senderId].coins}`);
+        }
+        continue;
       }
       const plugin = commands.get(cmd);
       if (plugin && cmd !== 'vv' && cmd !== 'vv2') {
@@ -541,4 +617,4 @@ async function autoStartAll() {
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) { try { await startBot(num); await new Promise(r => setTimeout(r, 1000)); } catch(e){ console.log(`❌ Failed ${num}:`, e.message); } }
 }
-autoStartAll(); 
+autoStartAll();

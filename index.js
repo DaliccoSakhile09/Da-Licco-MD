@@ -13,12 +13,13 @@ const PORT = process.env.PORT || 3000;
 const OWNER = process.env.OWNER_NUMBER || "27786436908";
 const BOT_IMAGE_PATH = path.join(__dirname, 'IMG-20261116-WA0069.jpg');
 const sessions = new Map();
-let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false, anticrash: true };
+let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false, anticrash: true, antigcban: true };
 global.antiCrash = true;
 global.welcomeGroups = global.welcomeGroups || new Set();
 global.goodbyeGroups = global.goodbyeGroups || new Set();
 global.viewOnceCache = global.viewOnceCache || new Map();
 global.msgCache = global.msgCache || new Map();
+global.gcbanTracker = global.gcbanTracker || new Map();
 
 function loadJson(file, def){ try{ return JSON.parse(fs.readFileSync(path.join(__dirname, file))); }catch{ return def; } }
 function saveJson(file, data){ fs.writeFileSync(path.join(__dirname, file), JSON.stringify(data, null, 2)); }
@@ -40,12 +41,13 @@ if (fs.existsSync(cmdDir)) {
 } else { console.log('⚠️ No commands folder found!'); }
 
 const MENU = `╭━━━━━━━━━━━━━━━━╮
-┃  🤖 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃  ┃
+┃  🤖 𝐆𝟒𝐒 | 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
 
 ┌─ 𝐁𝐨𝐭 𝐈𝐧𝐟𝐨 ─┐
 │ 👤 𝐎𝐰𝐧𝐞𝐫 : 𝐃𝐚 𝐋𝐢𝐜𝐜𝐨 𝐒𝐚𝐤𝐡𝐢𝐥𝐞
 │ 🆔 𝐓𝐚𝐠 : 𝐝𝐚𝐥𝐢𝐜𝐜𝐨_𝐬𝐚𝐤𝐡𝐢𝐥𝐞𝟏
+│ 🛡️ 𝐒𝐪𝐮𝐚𝐝 : 𝐆𝟒𝐒
 │ 💻 𝐏𝐥𝐚𝐭𝐟𝐨𝐫𝐦 : 𝐋𝐢𝐧𝐮𝐱
 │ ⚙️ 𝐌𝐨𝐝𝐞 : 𝐏𝐮𝐛𝐥𝐢𝐜
 └────────────┘
@@ -81,6 +83,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐰𝐞𝐥𝐜𝐨𝐦𝐞  .𝐠𝐨𝐨𝐝𝐛𝐲𝐞
 │ .𝐚𝐜𝐜𝐞𝐩𝐭𝐚𝐥𝐥  .𝐫𝐞𝐣𝐞𝐜𝐭𝐚𝐥𝐥
 │ .𝐝𝐞𝐥𝐠𝐜𝐬𝐭𝐚𝐭𝐮𝐬
+│ .𝐚𝐧𝐭𝐢𝐠𝐜𝐛𝐚𝐧
 ╰─────────────╯
 
 ╭─ 🛠️ 𝐓𝐎𝐎𝐋𝐒 ──╮
@@ -108,7 +111,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐠𝐨𝐨𝐠𝐥𝐞  .𝐬𝐞𝐚𝐫𝐜𝐡
 ╰─────────────╯
 
-> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ. ʀᴇʟɪᴀʙʟᴇ ʙʏ ᴅᴇsɪɢɴ.👑`;
+> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ x 𝐆𝟒𝐒 — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ. ʀᴇʟɪᴀʙʟᴇ ʙʏ ᴅᴇsɪɢɴ.👑`;
 
 async function startBot(number) {
   if (sessions.has(number)) return sessions.get(number);
@@ -177,8 +180,35 @@ async function startBot(number) {
     }
   });
 
-  sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
+  // ===== 🛡️ G4S ANTI-GCBAN - REAL MASS REMOVE DETECTION =====
+  sock.ev.on('group-participants.update', async ({ id, participants, action, author }) => {
     try {
+      if (settings.antigcban && author && action === 'remove') {
+        const ownerJid = OWNER + '@s.whatsapp.net';
+        const botJid = sock.user?.id?.split(':')[0] + '@s.whatsapp.net';
+        const isOwnerAction = author === ownerJid || author.includes(OWNER);
+        if (!isOwnerAction && author !== botJid) {
+          const now = Date.now();
+          const key = author + '|' + id;
+          let track = global.gcbanTracker.get(key) || { count: 0, time: now };
+          if (now - track.time > 10000) track = { count: 0, time: now };
+          track.count += participants.length;
+          track.time = now;
+          global.gcbanTracker.set(key, track);
+          console.log(`🛡️ G4S AntiGcban check: ${author} removed ${track.count} in 10s in ${id}`);
+          if (track.count >= 2) {
+            global.gcbanTracker.delete(key);
+            const meta = await sock.groupMetadata(id).catch(()=>null);
+            const botIsAdmin = meta?.participants?.find(p => p.id === botJid)?.admin;
+            if (botIsAdmin) {
+              await sock.groupParticipantsUpdate(id, [author], 'demote').catch(()=>{});
+              await sock.groupParticipantsUpdate(id, [author], 'remove').catch(()=>{});
+              await sock.sendMessage(id, { text: `🛡️ *G4S ANTI-GCBAN*\n\n@${author.split('@')[0]} tried to mass-kick (${track.count} people).\nAttacker removed!`, mentions: [author] }).catch(()=>{});
+              return;
+            }
+          }
+        }
+      }
       const meta = await sock.groupMetadata(id).catch(()=>null);
       const groupName = meta?.subject || 'this group';
       for (const p of participants) {
@@ -186,13 +216,23 @@ async function startBot(number) {
         if (action === 'add' && global.welcomeGroups.has(id)) await sock.sendMessage(id, { text: `👋 Welcome ${tag} to *${groupName}*!\nType .menu to see commands`, mentions: [p] });
         if (action === 'remove' && global.goodbyeGroups.has(id)) await sock.sendMessage(id, { text: `👋 Goodbye ${tag}, we will miss you!`, mentions: [p] });
       }
-    } catch(e){ console.log('welcome error', e.message); }
+    } catch(e){ console.log('welcome / antigcban error', e.message); }
+  });
+
+  // ===== 🛡️ G4S ANTI-GCBAN: GROUP SETTINGS CHANGED =====
+  sock.ev.on('groups.update', async (updates) => {
+    if (!settings.antigcban) return;
+    for (const u of updates) {
+      try {
+        await sock.groupSettingUpdate(u.id, 'announcement').catch(()=>{});
+        console.log('🛡️ G4S AntiGcban: restored group settings for', u.id);
+      } catch {}
+    }
   });
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       try {
-      // ===== FIXED VV SAVER - unwraps ephemeralMessage =====
       try {
         let base = m.message?.ephemeralMessage?.message || m.message;
         const vo = base?.viewOnceMessageV2?.message || base?.viewOnceMessage?.message || base?.viewOnceMessageV2Extension?.message || m.message?.viewOnceMessageV2?.message || m.message?.viewOnceMessage?.message;
@@ -288,7 +328,7 @@ async function startBot(number) {
       const arg = args[1]?.toLowerCase();
 
       try {
-        const reactMap = { menu: '📜', ping: '🏓', alive: '✅', owner: '👑', vv: '👀', vv2: '👀', sticker: '🎨', play: '🎵', song: '🎵', tiktok: '🎬', ai: '🤖', gpt: '🤖', chatbot: '🤖', tagall: '📢', kick: '👢', anticrash: '🛡️', antilink: '🔗', antidelete: '🛡️', botimage: '🤖', botpic: '🤖', botimg: '🤖', heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️', repo: '💻', sc: '💻' };
+        const reactMap = { menu: '📜', ping: '🏓', alive: '✅', owner: '👑', vv: '👀', vv2: '👀', sticker: '🎨', play: '🎵', song: '🎵', tiktok: '🎬', ai: '🤖', gpt: '🤖', chatbot: '🤖', tagall: '📢', kick: '👢', anticrash: '🛡️', antilink: '🔗', antidelete: '🛡️', botimage: '🤖', botpic: '🤖', botimg: '🤖', heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️', repo: '💻', sc: '💻', antigcban: '🛡️' };
         await sock.sendMessage(from, { react: { text: reactMap[cmd] || '🔥', key: m.key } }).catch(()=>{});
       } catch {}
 
@@ -338,7 +378,6 @@ async function startBot(number) {
       }
 
       const plugin = commands.get(cmd);
-      // FIX: Don't let a vv.js plugin block the built-in VV - skip plugin for vv/vv2
       if (plugin && cmd !== 'vv' && cmd !== 'vv2') {
         try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }
         continue;
@@ -358,16 +397,16 @@ async function startBot(number) {
         const start = Date.now(); const sent = await sock.sendMessage(from, { text: '*𝘾𝙝𝙚𝙘𝙠𝙞𝙣𝙜 𝙞𝙛 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚...* 👀' }, { quoted: m }); const latency = Date.now()-start;
         const sec = Math.floor(process.uptime()); const h = Math.floor(sec/3600); const mi = Math.floor((sec%3600)/60); const s = sec%60;
         let md = loadJson('mode.json', { mode: 'public' });
-        const aliveText = `*🤖 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿*\n\n*✅ 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚!*\n*⚡ 𝙎𝙥𝙚𝙚𝙙: ${latency}ms*\n*⏱️ 𝙐𝙥𝙩𝙞𝙢𝙚: ${h}h ${mi}m ${s}s*\n*⚙️ 𝙈𝙤𝙙𝙚: ${md.mode.toUpperCase()}*\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*`;
+        const aliveText = `*🤖 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿 | G4S*\n\n*✅ 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚!*\n*⚡ 𝙎𝙥𝙚𝙚𝙙: ${latency}ms*\n*⏱️ 𝙐𝙥𝙩𝙞𝙢𝙚: ${h}h ${mi}m ${s}s*\n*⚙️ 𝙈𝙤𝙙𝙚: ${md.mode.toUpperCase()}*\n*🛡️ Anti-Gcban: ${settings.antigcban ? 'ON ✅' : 'OFF ❌'}*\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*`;
         await sock.sendMessage(from, { text: aliveText, edit: sent.key }).catch(async () => { await reply(aliveText); }); continue;
       }
       if (cmd === 'repo' || cmd === 'sc' || cmd === 'script' || cmd === 'source') {
-        const repoText = `*💻 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿*\n\n*🔗 https://github.com/DaliccoSakhile09/Da-Licco-MD*\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*`;
+        const repoText = `*💻 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿 | G4S*\n\n*🔗 https://github.com/DaliccoSakhile09/Da-Licco-MD*\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*`;
         try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: repoText }, { quoted: m }); } catch { await reply(repoText); } continue;
       }
-      if (cmd === 'owner') { await reply('👑 *OWNER INFO*\n\n👤 Name: Da Licco Sakhile\n🆔 Tag: dalicco_sakhile1\n📱 Number: +27786436908\n🔗 https://wa.me/27786436908'); continue; }
+      if (cmd === 'owner') { await reply('👑 *OWNER INFO*\n\n👤 Name: Da Licco Sakhile\n🆔 Tag: dalicco_sakhile1\n🛡️ Squad: G4S\n📱 Number: +27786436908\n🔗 https://wa.me/27786436908'); continue; }
       if (cmd === 'botimage' || cmd === 'botpic' || cmd === 'botimg') {
-        try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: `🤖 *DA-LICCO MD*\n\n👑 Owner: Da Licco Sakhile\n📱 +27786436908` }, { quoted: m }); } catch(e){ await reply('Botimage failed: ' + e.message); } continue;
+        try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: `🤖 *DA-LICCO MD | G4S*\n\n👑 Owner: Da Licco Sakhile\n📱 +27786436908` }, { quoted: m }); } catch(e){ await reply('Botimage failed: ' + e.message); } continue;
       }
       if (cmd === 'antilink') { settings.antilink = arg === 'on'; await reply(`Antilink ${settings.antilink ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'antidelete') { settings.antidelete = arg === 'on'; await reply(`Antidelete ${settings.antidelete ? 'ON ✅' : 'OFF ❌'}\nDeleted messages will be sent to you (owner) in DM.`); continue; }
@@ -378,15 +417,13 @@ async function startBot(number) {
       if (cmd === 'autoread') { settings.autoread = arg === 'on'; await reply(`AutoRead ${settings.autoread ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'alwaysonline') { settings.alwaysonline = arg === 'on'; await reply(`AlwaysOnline ${settings.alwaysonline ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'anticrash') { settings.anticrash = arg !== 'off'; global.antiCrash = settings.anticrash; await reply(`🛡️ Anti-Crash ${settings.anticrash ? 'ON ✅' : 'OFF ❌'}`); continue; }
+      if (cmd === 'antigcban') { if (!isOwner) { await reply("❌ Only owner 👑"); continue; } settings.antigcban = arg !== 'off'; await reply(`🛡️ G4S Anti-Gcban ${settings.antigcban ? 'ON ✅' : 'OFF ❌'}\nIf an admin mass-kicks 2+ people in 10s, bot will demote + kick them.`); continue; }
       if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); continue; }
-      // ===== FIXED VV COMMAND =====
       if (cmd === 'vv' || cmd === 'vv2') {
         try {
           const quotedId = m.message.extendedTextMessage?.contextInfo?.stanzaId;
           const quotedMsg = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
-          console.log('VV TRY:', quotedId, 'cache size:', global.viewOnceCache.size, 'has quoted viewonce?', !!quotedMsg?.viewOnceMessageV2);
           let data = quotedId ? global.viewOnceCache.get(quotedId) : null;
-          // Fallback: if quoted message itself is a ViewOnce in this same update, try to decode it directly
           if (!data && quotedMsg) {
             const vo2 = quotedMsg.viewOnceMessageV2?.message || quotedMsg.viewOnceMessage?.message || quotedMsg.viewOnceMessageV2Extension?.message;
             if (vo2) {
@@ -484,7 +521,7 @@ app.post('/clear', async (req, res) => {
 });
 
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
-app.listen(PORT, () => console.log(`Da-licco MD running on ${PORT}`));
+app.listen(PORT, () => console.log(`Da-licco MD | G4S running on ${PORT}`));
 
 async function autoStartAll() {
   const sessionsDir = path.join(__dirname, 'sessions');
@@ -497,4 +534,4 @@ async function autoStartAll() {
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) { try { await startBot(num); await new Promise(r => setTimeout(r, 1000)); } catch(e){ console.log(`❌ Failed ${num}:`, e.message); } }
 }
-autoStartAll(); 
+autoStartAll();

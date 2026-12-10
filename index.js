@@ -149,7 +149,26 @@ async function startBot(number) {
       setTimeout(async () => {
         try {
           const botJid = number + '@s.whatsapp.net';
-          const caption = `🔱 *G4S | DA-LICCO MD — SYSTEM ONLINE* ✅\n\n━━━━━━━━━━━━━━━━━━\n👑 *Owner:* +27786436908\n🤖 *Bot:* +${number}\n🛡️ *Status:* CONNECTED & SECURED\n⚙️ *Mode:* PUBLIC\n🕒 *Time:* ${new Date().toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })}\n━━━━━━━━━━━━━━━━━━\n\nListen clearly. I am online now. No delays. No excuses. No nonsense.\n\nIf you have a problem, a suggestion, or you want something added — DM the owner directly. Don't spam groups.\n\nThis is G4S. We don't beg. We build. 👑\n\n> _Powered by Da Licco x G4S — Built from scratch. Reliable by design._`;
+          const caption = `╭━━━━━━━━━━━━━━━━╮
+┃  ✅ 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃 𝐂𝐎𝐍𝐍𝐄𝐂𝐓𝐄𝐃  ┃
+╰━━━━━━━━━━━━━━━━╯
+
+👑 *Owner:* Da Licco Sakhile
+🤖 *Bot Number:* +${number}
+🛡️ *Squad:* G4S
+⚙️ *Mode:* PUBLIC
+🕒 *Time:* ${new Date().toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })}
+
+━━━━━━━━━━━━━━━━━━
+
+✅ *Bot is now ONLINE and ready.*
+
+Type *.menu* to see all commands.
+Type *.ping* to check speed.
+
+No delays. No excuses. We build. 👑
+
+> _Powered by Da Licco x G4S — Built from scratch._`;
           try {
             const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH);
             await sock.sendMessage(botJid, { image: imgBuffer, caption });

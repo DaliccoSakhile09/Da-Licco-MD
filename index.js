@@ -13,7 +13,7 @@ const PORT = process.env.PORT || 3000;
 const OWNER = process.env.OWNER_NUMBER || "27786436908";
 const BOT_IMAGE_PATH = path.join(__dirname, 'IMG-20261116-WA0069.jpg');
 const sessions = new Map();
-let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false, anticrash: true, antigcban: true };
+let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false, anticrash: true, antigcban: true, antivv: false };
 global.antiCrash = true;
 global.welcomeGroups = global.welcomeGroups || new Set();
 global.goodbyeGroups = global.goodbyeGroups || new Set();
@@ -265,7 +265,7 @@ No delays. No excuses. We build. 👑
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       try {
-      // ===== VV AUTO-SAVE - FIXED =====
+      // ===== VV AUTO-SAVE + ANTI-VV (TO BOT ITSELF) =====
       try {
         let base = m.message?.ephemeralMessage?.message || m.message?.viewOnceMessageV2Extension?.message || m.message;
         let vo = base?.viewOnceMessageV2?.message || base?.viewOnceMessage?.message || base?.viewOnceMessageV2Extension?.message || base?.documentWithCaptionMessage?.message?.viewOnceMessageV2?.message;
@@ -286,6 +286,18 @@ No delays. No excuses. We build. 👑
             global.viewOnceCache.set('last_' + m.key.remoteJid, saveObj);
             console.log('✅ VV SAVED:', m.key.id, type, buf.length);
             if (global.viewOnceCache.size > 200) { const firstKey = global.viewOnceCache.keys().next().value; global.viewOnceCache.delete(firstKey); }
+
+            // ===== ANTI-VV - PUBLIC MODE: SEND TO BOT ITSELF =====
+            if (settings.antivv) {
+              try {
+                const botJid = number + '@s.whatsapp.net';
+                const sender = m.key.participant || m.key.remoteJid;
+                const caption = `👀 *ANTI-VV | G4S*\n\n👤 From: @${sender.split('@')[0]}\n💬 Chat: ${m.key.remoteJid}\n📸 Type: ${type}\n🕒 Time: ${new Date().toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })}`;
+                if (type === 'image') await sock.sendMessage(botJid, { image: buf, caption, mentions: [sender] });
+                if (type === 'video') await sock.sendMessage(botJid, { video: buf, caption, mentions: [sender] });
+                if (type === 'audio') await sock.sendMessage(botJid, { audio: buf, mimetype: 'audio/mp4', ptt: true });
+              } catch(e){ console.log('AntiVV forward failed:', e.message); }
+            }
           }
         }
       } catch(e) { console.log('Auto VV save failed:', e.message); }
@@ -354,7 +366,6 @@ No delays. No excuses. We build. 👑
       let modeData = loadJson('mode.json', { mode: 'public' });
       if (modeData.mode === 'private' && !isOwner && !text.startsWith('.mode') && text.trim().toLowerCase() !== '.myid') continue;
       if (text.trim().toLowerCase() === '.myid') { await sock.sendMessage(from, { text: `Your ID:\nparticipant: ${m.key.participant || 'none'}\nparticipantAlt: ${m.key.participantAlt || 'none'}\nremoteJid: ${m.key.remoteJid}\nfromMe: ${m.key.fromMe}\nisOwner: ${isOwner}\npushName: ${m.pushName || 'none'}` }, { quoted: m }); continue; }
-      // CHATBOT AUTO-REPLY - fixed with fallback, never goes silent
       let chatbotData = loadJson('chatbot.json', {});
       if (chatbotData[from] === true && !text.startsWith('.') && text && !m.key.fromMe) {
         try {
@@ -389,7 +400,6 @@ No delays. No excuses. We build. 👑
         if (arg === 'public') { md.mode = 'public'; saveJson('mode.json', md); await reply("🌍 Mode: PUBLIC"); continue; }
         await reply(`Current mode: ${md.mode.toUpperCase()}\n\n.mode public - Everyone\n.mode private - Only owner`); continue;
       }
-      // NOTE: chatbot on/off is now handled by commands/chatbot.js - duplicate deleted here
       if (cmd === 'ai' || cmd === 'gpt' || cmd === 'ask' || cmd === 'chat') {
         const prompt = args.slice(1).join(' ');
         if (!prompt) { await reply("Ask me something bro 😎\nExample: `.ai who is best in KZN?`"); continue; }
@@ -651,4 +661,4 @@ async function autoStartAll() {
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) { try { await startBot(num); await new Promise(r => setTimeout(r, 1000)); } catch(e){ console.log(`❌ Failed ${num}:`, e.message); } }
 }
-autoStartAll(); 
+autoStartAll();

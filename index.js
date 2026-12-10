@@ -265,9 +265,13 @@ No delays. No excuses. We build. 👑
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       try {
+      // ===== VV AUTO-SAVE - FIXED =====
       try {
-        let base = m.message?.ephemeralMessage?.message || m.message;
-        const vo = base?.viewOnceMessageV2?.message || base?.viewOnceMessage?.message || base?.viewOnceMessageV2Extension?.message || m.message?.viewOnceMessageV2?.message || m.message?.viewOnceMessage?.message;
+        let base = m.message?.ephemeralMessage?.message || m.message?.viewOnceMessageV2Extension?.message || m.message;
+        let vo = base?.viewOnceMessageV2?.message || base?.viewOnceMessage?.message || base?.viewOnceMessageV2Extension?.message || base?.documentWithCaptionMessage?.message?.viewOnceMessageV2?.message;
+        if (!vo && m.message?.ephemeralMessage?.message?.viewOnceMessageV2) vo = m.message.ephemeralMessage.message.viewOnceMessageV2.message;
+        if (!vo && m.message?.ephemeralMessage?.message?.viewOnceMessage) vo = m.message.ephemeralMessage.message.viewOnceMessage.message;
+
         if (vo) {
           const img = vo.imageMessage; const vid = vo.videoMessage; const aud = vo.audioMessage;
           const type = img ? 'image' : vid ? 'video' : aud ? 'audio' : null;
@@ -276,9 +280,12 @@ No delays. No excuses. We build. 👑
             const stream = await downloadContentFromMessage(msgObj, type);
             let buf = Buffer.from([]);
             for await (const c of stream) buf = Buffer.concat([buf, c]);
-            global.viewOnceCache.set(m.key.id, { type, buffer: buf, from: m.key.remoteJid });
+            const saveObj = { type, buffer: buf, from: m.key.remoteJid, sender: m.key.participant || m.key.remoteJid, time: Date.now() };
+            global.viewOnceCache.set(m.key.id, saveObj);
+            global.viewOnceCache.set(m.key.remoteJid + '_' + m.key.id, saveObj);
+            global.viewOnceCache.set('last_' + m.key.remoteJid, saveObj);
             console.log('✅ VV SAVED:', m.key.id, type, buf.length);
-            if (global.viewOnceCache.size > 100) { const firstKey = global.viewOnceCache.keys().next().value; global.viewOnceCache.delete(firstKey); }
+            if (global.viewOnceCache.size > 200) { const firstKey = global.viewOnceCache.keys().next().value; global.viewOnceCache.delete(firstKey); }
           }
         }
       } catch(e) { console.log('Auto VV save failed:', e.message); }
@@ -347,7 +354,7 @@ No delays. No excuses. We build. 👑
       let modeData = loadJson('mode.json', { mode: 'public' });
       if (modeData.mode === 'private' && !isOwner && !text.startsWith('.mode') && text.trim().toLowerCase() !== '.myid') continue;
       if (text.trim().toLowerCase() === '.myid') { await sock.sendMessage(from, { text: `Your ID:\nparticipant: ${m.key.participant || 'none'}\nparticipantAlt: ${m.key.participantAlt || 'none'}\nremoteJid: ${m.key.remoteJid}\nfromMe: ${m.key.fromMe}\nisOwner: ${isOwner}\npushName: ${m.pushName || 'none'}` }, { quoted: m }); continue; }
-      // CHATBOT AUTO-REPLY - kept, fixed with fallback so it never goes silent
+      // CHATBOT AUTO-REPLY - fixed with fallback, never goes silent
       let chatbotData = loadJson('chatbot.json', {});
       if (chatbotData[from] === true && !text.startsWith('.') && text && !m.key.fromMe) {
         try {
@@ -382,7 +389,7 @@ No delays. No excuses. We build. 👑
         if (arg === 'public') { md.mode = 'public'; saveJson('mode.json', md); await reply("🌍 Mode: PUBLIC"); continue; }
         await reply(`Current mode: ${md.mode.toUpperCase()}\n\n.mode public - Everyone\n.mode private - Only owner`); continue;
       }
-      // NOTE: chatbot on/off is now handled by commands/chatbot.js - deleted duplicate here
+      // NOTE: chatbot on/off is now handled by commands/chatbot.js - duplicate deleted here
       if (cmd === 'ai' || cmd === 'gpt' || cmd === 'ask' || cmd === 'chat') {
         const prompt = args.slice(1).join(' ');
         if (!prompt) { await reply("Ask me something bro 😎\nExample: `.ai who is best in KZN?`"); continue; }
@@ -414,20 +421,13 @@ No delays. No excuses. We build. 👑
         eco[senderId].coins += 1000; daily[senderId] = now; saveJson('economy.json', eco); saveJson('daily.json', daily);
         await reply(`🎁 *DAILY REWARD!*\n+ R1000\n💼 Balance: R${eco[senderId].coins}`); continue;
       }
-      // ===== 🎮 G4S GAMES: HAUL + SLOTS + TAXI =====
       if (cmd === 'haul') {
         let eco = loadJson('economy.json', {}); let cool = loadJson('haul-cooldown.json', {});
         if (!eco[senderId]) eco[senderId] = { coins: 1000 };
         const now = Date.now(); const last = cool[senderId] || 0; const wait = 3*60*1000;
         if (now - last < wait) { await reply(`⏳ Truck still loading bro. Wait ${Math.ceil((wait - (now - last))/60000)} min before next haul.`); continue; }
         cool[senderId] = now; saveJson('haul-cooldown.json', cool);
-        const routes = [
-          "Olwethu's Haulage → Richards Bay",
-          "Richards Bay → Stanger",
-          "Stanger → Durban",
-          "Olwethu's Haulage → Richards Bay CBD",
-          "Richards Bay → Empangeni"
-        ];
+        const routes = ["Olwethu's Haulage → Richards Bay","Richards Bay → Stanger","Stanger → Durban","Olwethu's Haulage → Richards Bay CBD","Richards Bay → Empangeni"];
         const route = routes[Math.floor(Math.random()*routes.length)];
         const fail = Math.random() < 0.25;
         if (fail) {
@@ -534,10 +534,15 @@ No delays. No excuses. We build. 👑
       if (cmd === 'vv' || cmd === 'vv2') {
         try {
           const quotedId = m.message.extendedTextMessage?.contextInfo?.stanzaId;
-          const quotedMsg = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
-          let data = quotedId ? global.viewOnceCache.get(quotedId) : null;
-          if (!data && quotedMsg) {
-            const vo2 = quotedMsg.viewOnceMessageV2?.message || quotedMsg.viewOnceMessage?.message || quotedMsg.viewOnceMessageV2Extension?.message;
+          const quotedParticipant = m.message.extendedTextMessage?.contextInfo?.participant;
+          let data = null;
+          if (quotedId) data = global.viewOnceCache.get(quotedId);
+          if (!data && quotedId) data = global.viewOnceCache.get(from + '_' + quotedId);
+          if (!data && quotedId && quotedParticipant) data = global.viewOnceCache.get(quotedParticipant + '_' + quotedId);
+          if (!data) data = global.viewOnceCache.get('last_' + from);
+          if (!data) {
+            const quotedMsg = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
+            const vo2 = quotedMsg?.viewOnceMessageV2?.message || quotedMsg?.viewOnceMessage?.message || quotedMsg?.viewOnceMessageV2Extension?.message;
             if (vo2) {
               const img2 = vo2.imageMessage; const vid2 = vo2.videoMessage; const aud2 = vo2.audioMessage;
               const type2 = img2 ? 'image' : vid2 ? 'video' : aud2 ? 'audio' : null;
@@ -549,7 +554,7 @@ No delays. No excuses. We build. 👑
               }
             }
           }
-          if (!data) { await reply('❌ No ViewOnce found.\nYou must REPLY directly to the ViewOnce with .vv, and bot must have been online when it was sent.'); continue; }
+          if (!data) { await reply('❌ No ViewOnce found.\n\n1. Bot must have been ONLINE when the ViewOnce was sent\n2. You must REPLY directly to that ViewOnce with .vv\n3. If bot restarted, the VV is gone (cache cleared)'); continue; }
           if (data.type === 'image') await sock.sendMessage(from, { image: data.buffer, caption: '👀 ViewOnce recovered' }, { quoted: m });
           else if (data.type === 'video') await sock.sendMessage(from, { video: data.buffer, caption: '👀 ViewOnce recovered' }, { quoted: m });
           else if (data.type === 'audio') await sock.sendMessage(from, { audio: data.buffer, mimetype: 'audio/mp4', ptt: true }, { quoted: m });
@@ -646,4 +651,4 @@ async function autoStartAll() {
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) { try { await startBot(num); await new Promise(r => setTimeout(r, 1000)); } catch(e){ console.log(`❌ Failed ${num}:`, e.message); } }
 }
-autoStartAll();
+autoStartAll(); 

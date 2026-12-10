@@ -347,9 +347,24 @@ No delays. No excuses. We build. 👑
       let modeData = loadJson('mode.json', { mode: 'public' });
       if (modeData.mode === 'private' && !isOwner && !text.startsWith('.mode') && text.trim().toLowerCase() !== '.myid') continue;
       if (text.trim().toLowerCase() === '.myid') { await sock.sendMessage(from, { text: `Your ID:\nparticipant: ${m.key.participant || 'none'}\nparticipantAlt: ${m.key.participantAlt || 'none'}\nremoteJid: ${m.key.remoteJid}\nfromMe: ${m.key.fromMe}\nisOwner: ${isOwner}\npushName: ${m.pushName || 'none'}` }, { quoted: m }); continue; }
+      // CHATBOT AUTO-REPLY - kept, fixed with fallback so it never goes silent
       let chatbotData = loadJson('chatbot.json', {});
       if (chatbotData[from] === true && !text.startsWith('.') && text && !m.key.fromMe) {
-        try { const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + text)}?model=openai`, { timeout: 30000 }); await sock.sendMessage(from, { text: res.data }, { quoted: m }); } catch {}
+        try {
+          let aiReply = null;
+          try {
+            const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + text)}?model=openai`, { timeout: 20000 });
+            if (res.data && typeof res.data === 'string' && res.data.length > 1) aiReply = res.data;
+          } catch(e){ console.log('Chatbot API 1 failed:', e.message); }
+          if (!aiReply) {
+            try {
+              const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + text)}?model=mistral`, { timeout: 20000 });
+              if (res.data && typeof res.data === 'string' && res.data.length > 1) aiReply = res.data;
+            } catch(e){ console.log('Chatbot API 2 failed:', e.message); }
+          }
+          if (!aiReply) aiReply = "Sharp sharp, I heard you bro 😎 Say that again, my brain lagged a bit.";
+          await sock.sendMessage(from, { text: aiReply }, { quoted: m });
+        } catch(e){ console.log('Chatbot fatal:', e.message); }
         continue;
       }
       if (!text.startsWith('.')) continue;
@@ -367,12 +382,7 @@ No delays. No excuses. We build. 👑
         if (arg === 'public') { md.mode = 'public'; saveJson('mode.json', md); await reply("🌍 Mode: PUBLIC"); continue; }
         await reply(`Current mode: ${md.mode.toUpperCase()}\n\n.mode public - Everyone\n.mode private - Only owner`); continue;
       }
-      if (cmd === 'chatbot' || cmd === 'autochat') {
-        let cd = loadJson('chatbot.json', {});
-        if (arg === 'on') { cd[from] = true; saveJson('chatbot.json', cd); await reply("✅ Chatbot ON 🤖"); continue; }
-        if (arg === 'off') { delete cd[from]; saveJson('chatbot.json', cd); await reply("❌ Chatbot OFF 😴"); continue; }
-        await reply(`🤖 Chatbot is: ${cd[from] ? "ON ✅" : "OFF ❌"}\n\n.chatbot on / off`); continue;
-      }
+      // NOTE: chatbot on/off is now handled by commands/chatbot.js - deleted duplicate here
       if (cmd === 'ai' || cmd === 'gpt' || cmd === 'ask' || cmd === 'chat') {
         const prompt = args.slice(1).join(' ');
         if (!prompt) { await reply("Ask me something bro 😎\nExample: `.ai who is best in KZN?`"); continue; }

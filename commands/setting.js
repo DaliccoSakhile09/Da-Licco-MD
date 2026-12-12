@@ -14,7 +14,10 @@ module.exports = {
     try { mode = JSON.parse(fs.readFileSync(path.join(__dirname, '../mode.json'))).mode || 'public'; } catch {}
 
     let chatbotCount = 0;
-    try { chatbotCount = Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, '../chatbot.json')))).length; } catch {}
+    try {
+      const cb = JSON.parse(fs.readFileSync(path.join(__dirname, '../chatbot.json')));
+      chatbotCount = Object.values(cb).filter(v => v === true).length;
+    } catch {}
 
     const onOff = (v) => v ? 'ON ✅' : 'OFF ❌';
 
@@ -28,41 +31,41 @@ module.exports = {
 ━━━━━━━━━━━━━━━━━━
 
 🛡️ *PROTECTION*
-• Antilink: ${onOff(settings.antilink)}
-• Antidelete: ${onOff(settings.antidelete)}
-• Antistatus: ${onOff(settings.antistatus)}
-• Antibot: ${onOff(settings.antibot)}
-• Anticrash: ${onOff(settings.anticrash)}
-• AntiGcban: ${onOff(settings.antigcban)}
+- Antilink: ${onOff(settings.antilink)} (${settings.antilinkAction || 'warn'})
+- Antidelete: ${onOff(settings.antidelete)}
+- Antistatus: ${onOff(settings.antistatus)} (${settings.antistatusAction || 'warn'})
+- Anticrash: ${onOff(settings.anticrash)}
+- AntiGcban: ${onOff(settings.antigcban)}
 
 👀 *VIEWONCE*
-• AntiVV: ${onOff(settings.antivv)}
-• VV: Always ON ✅ (use .vv)
+- AntiVV: ${onOff(settings.antivv)}
+- VV: Always ON ✅ (use .vv)
 
 👀 *STATUS*
-• AutoViewStatus: ${onOff(settings.autoviewstatus)}
-• AutoReact: ${onOff(settings.autoreact)}
+- AutoViewStatus: ${onOff(settings.autoviewstatus)}
+- AutoReact: ${onOff(settings.autoreact)}
 
 📖 *AUTO*
-• AutoRead: ${onOff(settings.autoread)}
-• AlwaysOnline: ${onOff(settings.alwaysonline)}
+- AutoRead: ${onOff(settings.autoread)}
+- AlwaysOnline: ${onOff(settings.alwaysonline)}
 
 ━━━━━━━━━━━━━━━━━━
 
 *How to change:*
 .antivv on / off
-.antilink on / off
+.antilink on / off / kick
 .antidelete on / off
 .antistatus on / off
 .autoviewstatus on / off
 .autoreact on / off
-.antibot on / off
 .autoread on / off
 .alwaysonline on / off
 .anticrash on / off
 .antigcban on / off
 .mode public / private
 .chatbot on / off
+
+Try .help for more info.
 
 > _Powered by Da Licco x G4S_`;
 

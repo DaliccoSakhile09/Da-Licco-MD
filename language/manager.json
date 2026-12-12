@@ -1,0 +1,10 @@
+{
+  "default": "en",
+  "supported": ["en", "zu", "xh", "st", "af"],
+  "users": {},
+  "groups": {},
+  "translations": {
+    "en": { "menu": "Menu", "welcome": "Welcome" },
+    "zu": { "menu": "Imenyu", "welcome": "Sawubona" }
+  }
+} 

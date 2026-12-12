@@ -33,11 +33,26 @@ let chatHistory = {};
 // ===== ANTIDELETE + ANTILINK + ANTIGCBAN - INDEX ONLY =====
 const deletedCache = new Map();
 const linkWarns = new Map();
-let settings = { antidelete: false, antilink: false, antilinkAction: 'warn', antigcban: false };
-try { settings = JSON.parse(fs.readFileSync('./settings.json')); } catch {}
+
+// ===== SETTINGS - NEVER RESET ON DISCONNECT / REPAIR =====
+const DEFAULT_SETTINGS = { antidelete: false, antilink: false, antilinkAction: 'warn', antigcban: false, antistatus: false, antistatusAction: 'warn' };
+function loadSettings() {
+  try {
+    const file = JSON.parse(fs.readFileSync('./settings.json', 'utf8'));
+    // Merge: file wins, defaults only fill missing keys - never overwrite ON with OFF
+    return { ...DEFAULT_SETTINGS, ...file };
+  } catch {
+    // No file yet - create it with defaults once, never again
+    try { fs.writeFileSync('./settings.json', JSON.stringify(DEFAULT_SETTINGS, null, 2)); } catch {}
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+let settings = loadSettings();
 function saveSettings() { try { fs.writeFileSync('./settings.json', JSON.stringify(settings, null, 2)); } catch {} }
 
 async function start() {
+  // ✅ RELOAD settings from file on EVERY start / reconnect / repair - keeps your ON/OFF
+  settings = loadSettings();
   const { state, saveCreds } = await useMultiFileAuthState('./session');
   const { version } = await fetchLatestBaileysVersion();
   const sock = makeWASocket({ version, auth: state, logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: [BOT_NAME, 'Chrome', '1.0'] });
@@ -46,20 +61,21 @@ async function start() {
     if (qr) qrcode.generate(qr, { small: true });
     if (connection === 'close') {
       const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
+      // ✅ Do NOT reset settings here - loadSettings() in start() will keep them
       if (shouldReconnect) start();
     }
-    if (connection === 'open') console.log(`✅ ${BOT_NAME} ONLINE - Richards Bay 👑 Owner: ${OWNER}`);
+    if (connection === 'open') console.log(`✅ ${BOT_NAME} ONLINE - Richards Bay 👑 Owner: ${OWNER} | antistatus:${settings.antistatus} antilink:${settings.antilink} antidelete:${settings.antidelete} antigcban:${settings.antigcban}`);
   });
 
   // ===== ANTIGCBAN - GROUP CLOSE PROTECTION - INDEX ONLY =====
   sock.ev.on('groups.update', async (updates) => {
     for (const update of updates) {
       try {
-        if (update.announce !== true) continue; // Normal change (name/pic/desc) - IGNORE, don't close group
+        if (update.announce !== true) continue;
         const author = update.author || '';
         const authorNum = String(author).split('@')[0].replace(/[^0-9]/g, '');
-        if (authorNum === '27786436908' || authorNum.endsWith('786436908')) continue; // Owner closed - allowed
-        if (author === sock.user.id) continue; // Bot closed - allowed
+        if (authorNum === '27786436908' || authorNum.endsWith('786436908')) continue;
+        if (author === sock.user.id) continue;
         if (!settings.antigcban) continue;
         let botIsAdmin = false;
         try { const meta = await sock.groupMetadata(update.id); const bp = meta.participants.find(p => p.id === sock.user.id); botIsAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin'; } catch {}
@@ -79,7 +95,6 @@ async function start() {
     const body = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || m.message.videoMessage?.caption || '';
     const reply = async (text) => { await sock.sendMessage(from, { text }, { quoted: m }); };
 
-    // ✅ OWNER CHECK - WORKS WITH NORMAL NUMBER + LID
     const senderNum = String(sender).split('@')[0].replace(/[^0-9]/g, '');
     const senderAlt = String(m.key.participantAlt || '').split('@')[0].replace(/[^0-9]/g, '');
     const isOwner = sender === OWNER_JID || senderNum === OWNER || senderAlt === OWNER || senderNum.endsWith(OWNER.slice(-9)) || senderAlt.endsWith(OWNER.slice(-9));
@@ -107,7 +122,6 @@ async function start() {
       }
       return;
     }
-    // Save EVERY message for antidelete
     if (m.key.id) {
       deletedCache.set(m.key.id, m);
       if (deletedCache.size > 1000) deletedCache.delete(deletedCache.keys().next().value);
@@ -127,13 +141,11 @@ async function start() {
         botIsAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin';
       } catch {}
       if (!senderIsAdmin && botIsAdmin) {
-        // A. BOT USER - BAE5 = bot message, remove if not admin
         if (m.key.id?.startsWith('BAE5')) {
           await sock.sendMessage(from, { text: `🤖 @${sender.split('@')[0]} is a BOT user - REMOVED!\n\nNo bots allowed unless admin.\n\n📍 Richards Bay x G4S`, mentions: [sender] }).catch(()=>{});
           await sock.groupParticipantsUpdate(from, [sender], 'remove').catch(()=>{});
           return;
         }
-        // B. WEIRD MESSAGES WhatsApp can't read
         const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
         const captionLen = (m.message.imageMessage?.caption || m.message.videoMessage?.caption || '').length;
         const msgSize = JSON.stringify(m).length;
@@ -154,6 +166,10 @@ async function start() {
         }
       }
     }
+
+    // ===== ANTISTATUS - 2 WIRE LINES ONLY - ALL LOGIC IN commands/antistatus.js =====
+    const antistatusCmd = commands.get('antistatus');
+    if (antistatusCmd?.check) { const handled = await antistatusCmd.check({ sock, from, m, sender, isGroup, isOwner, body, reply, PREFIX }); if (handled) return; }
 
     // ===== ANTILINK - INDEX ONLY, ONLY IF BOT IS ADMIN =====
     if (settings.antilink && isGroup && !isOwner && !body.startsWith(PREFIX)) {
@@ -190,7 +206,6 @@ async function start() {
       const cmd = parts[0].toLowerCase();
       const args = parts;
 
-      // ===== ANTIDELETE / ANTILINK / ANTIGCBAN TOGGLES - INDEX ONLY, BEFORE PLUGIN =====
       if (cmd === 'antidelete' || cmd === 'antidel' || cmd === 'adel') {
         if (!isOwner) return reply('❌ Owner only 👑');
         if (args[1] === 'on') { settings.antidelete = true; saveSettings(); await reply('✅ Antidelete ON 🛡️\nI will catch deleted messages now.'); }
@@ -222,7 +237,6 @@ async function start() {
         return;
       }
 
-      // ===== 1. PLUGIN FIRST =====
       const plugin = commands.get(cmd);
       if (plugin) {
         try { await plugin.execute({ sock, from, m, reply, body, args, isOwner, sender, isGroup, commands, prefix: PREFIX, OWNER }); }
@@ -230,7 +244,6 @@ async function start() {
         return;
       }
 
-      // ===== 2. INDEX SECOND =====
       if (cmd === 'alive' || cmd === 'bot') {
         await reply(`👑 *${BOT_NAME} IS ALIVE*\n\n📍 Richards Bay, KZN\n⚡ Speed: Fast\n🤖 Owner: Da licco Sakhile\n📱 Number: +27786436908\n\nType .menu for commands`);
         return;
@@ -240,7 +253,7 @@ async function start() {
         return;
       }
       if (cmd === 'menu' || cmd === 'help') {
-        await reply(`👑 *${BOT_NAME} | MENU*\n📍 Richards Bay x G4S\n\n*AI*\n.ai - Ask AI\n.imagine - Draw image\n.google - Search\n\n*DOWNLOAD*\n.fb - Facebook\n.ig - Instagram\n.tt - TikTok\n.song - Music\n.play - YouTube\n\n*FUN*\n.ephoto - Stylish text\n.joke - Joke\n\n*GROUP*\n.antilink on/warn/kick/off\n.antidelete on/off\n.antigcban on/off\n.resetwarn\n\n*OWNER*\n.chatbot on/off\n.mode\n\n> Powered by Da Licco x G4S 👑`);
+        await reply(`👑 *${BOT_NAME} | MENU*\n📍 Richards Bay x G4S\n\n*BOT*\n.alive - Bot alive\n.owner - Owner info\n\n*AI*\n.ai - Ask AI\n.imagine - Draw image\n.google - Search\n\n*DOWNLOAD*\n.fb - Facebook\n.ig - Instagram\n.tt - TikTok\n.song - Music\n.play - YouTube\n\n*FUN*\n.ephoto - Stylish text\n.joke - Joke\n\n*GROUP*\n.antilink on/warn/kick/off\n.antidelete on/off\n.antigcban on/off\n.antistatus on/warn/kick/off\n.resetwarn\n.delgcstatus - Delete group status (reply to it)\n\n*OWNER*\n.chatbot on/off\n.mode\n\n> Powered by Da Licco x G4S 👑`);
         return;
       }
       if (cmd === 'chatbot') {
@@ -258,7 +271,6 @@ async function start() {
         return;
       }
 
-      // --- GOOGLE / SEARCH - index fallback ---
       if (cmd === 'google' || cmd === 'search' || cmd === 'g') {
         const query = args.slice(1).join(' ');
         if (!query) return reply('🔍 What should I search?\nExample: `.google Da Licco`');
@@ -273,7 +285,6 @@ async function start() {
         return;
       }
 
-      // --- IMAGINE / DRAW - index fallback ---
       if (cmd === 'imagine' || cmd === 'draw' || cmd === 'img') {
         const prompt = args.slice(1).join(' ');
         if (!prompt) return reply('🎨 What should I draw?\nExample: `.imagine a lion in Richards Bay`');
@@ -286,7 +297,6 @@ async function start() {
         return;
       }
 
-      // --- FB / IG / TT - index fallback ---
       if (cmd === 'fb' || cmd === 'facebook') {
         const url = args[1];
         if (!url) return reply('📥 Send FB link\nExample: `.fb https://facebook.com/...`');
@@ -321,7 +331,6 @@ async function start() {
         return;
       }
 
-      // --- EPHOTO - index fallback ---
       if (cmd === 'ephoto' || cmd === 'ephoto1') {
         const text = args.slice(1).join(' ');
         if (!text) return reply('✨ Type text\nExample: `.ephoto Da Licco`');
@@ -333,7 +342,6 @@ async function start() {
         return;
       }
 
-      // --- AI FALLBACK - only if NO plugin found, NO Thinking ---
       if (cmd === 'ai' || cmd === 'gpt' || cmd === 'ask' || cmd === 'chat') {
         const q = args.slice(1).join(' ');
         if (!q) return reply("Ask me something bro 😎\nExample: `.ai who is the best in KZN?`");
@@ -354,7 +362,6 @@ async function start() {
       return;
     }
 
-    // ===== AUTO CHATBOT - GOOD ONE, UNTOUCHED =====
     if (chatbotOn) {
       const isMentioned = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.includes(sock.user.id);
       const isReplyToBot = m.message.extendedTextMessage?.contextInfo?.participant === sock.user.id;
@@ -378,4 +385,4 @@ async function start() {
     }
   });
 }
-start();
+start(); 

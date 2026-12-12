@@ -54,7 +54,7 @@ if (fs.existsSync(cmdDir)) {
   }
 } else { console.log('⚠️ No commands folder found!'); }
 
-// ===== MENU - ADDED CATEGORY BOX AFTER BOT INFO =====
+// ===== MENU - BOT INFO v2.0.0 + 110+ + CATEGORY + INFO IN OWNER =====
 const MENU = `╭━━━━━━━━━━━━━━━━╮
 ┃  🤖 𝐆𝟒𝐒 | 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
@@ -65,6 +65,8 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ 🛡️ 𝐒𝐪𝐮𝐚𝐝 : 𝐆𝟒𝐒
 │ 💻 𝐏𝐥𝐚𝐭𝐟𝐨𝐫𝐦 : 𝐋𝐢𝐧𝐮𝐱
 │ ⚙️ 𝐌𝐨𝐝𝐞 : 𝐏𝐮𝐛𝐥𝐢𝐜
+│ 📦 𝐕𝐞𝐫𝐬𝐢𝐨𝐧 : v2.0.0
+│ 📜 𝐂𝐨𝐦𝐦𝐚𝐧𝐝𝐬 : 110+
 └────────────┘
 
 ╭─ 📂 𝐂𝐀𝐓𝐄𝐆𝐎𝐑𝐈𝐄𝐒 ──╮
@@ -89,7 +91,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐝𝐞𝐥  .𝐥𝐞𝐚𝐯𝐞
 │ .𝐩𝐢𝐧𝐠  .𝐚𝐥𝐢𝐯𝐞  .𝐮𝐩𝐭𝐢𝐦𝐞  .𝐦𝐞𝐧𝐮
 │ .𝐨𝐰𝐧𝐞𝐫  .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞  .𝐫𝐞𝐩𝐨
-│ .𝐦𝐲𝐢𝐝  .𝐚𝐧𝐭𝐢𝐜𝐫𝐚𝐬𝐡
+│ .𝐦𝐲𝐢𝐝  .𝐚𝐧𝐭𝐢𝐜𝐫𝐚𝐬𝐡  .𝐢𝐧𝐟𝐨
 │ .𝐬𝐮𝐝𝐨  .𝐥𝐢𝐬𝐭𝐬𝐮𝐝𝐨  .𝐝𝐞𝐥𝐬𝐮𝐝𝐨
 │ 👑 𝐒𝐮𝐝𝐨 = 𝐂𝐚𝐧 𝐮𝐬𝐞 𝐛𝐨𝐭 𝐢𝐧 𝐏𝐫𝐢𝐯𝐚𝐭𝐞
 ╰─────────────╯
@@ -162,7 +164,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐠𝐨𝐨𝐠𝐥𝐞  .𝐬𝐞𝐚𝐫𝐜𝐡
 ╰─────────────╯
 
-> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ x 𝐆𝟒𝐒 — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ. ʀᴇʟɪᴀʙʟᴇ ʙʏ ᴅᴇsɪɢɴ.👑`;
+> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ x 𝐆𝟒𝐒 — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ. ʀᴇʟɪᴀʙʟᴇ ʙʏ ᴅᴇsɪɢɴ.👑 | v2.0.0`;
 
 async function startBot(number) {
   if (sessions.has(number)) return sessions.get(number);
@@ -591,8 +593,7 @@ No delays. No excuses. We build. 👑
         }
         continue;
       }
-      // ===== KING MOVE: TYPO CORRECTION + CATEGORY FALLBACK =====
-      // If cmd is not a real command, suggest closest command
+      // ===== KING MOVE: TYPO CORRECTION =====
       const knownInIndex = ['menu','ping','alive','uptime','repo','sc','script','source','owner','botimage','botpic','botimg','antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban','resetwarn','unwarn','delstatus','tagall','kick','sticker','google','search','g','imagine','draw','img','fb','facebook','ig','insta','instagram','tt','tiktok','ephoto','ephoto1','mode','ai','gpt','ask','chat','heist','rob','steal','balance','bal','coins','money','daily','haul','taxi','slots','slot','myid'];
       if (!commands.has(cmd) && !knownInIndex.includes(cmd)) {
         const allCmds = [...new Set([...commands.keys(), ...knownInIndex])];

@@ -14,7 +14,6 @@ const OWNER = process.env.OWNER_NUMBER || "27786436908";
 const BOT_IMAGE_PATH = path.join(__dirname, 'IMG-20261116-WA0069.jpg');
 const sessions = new Map();
 
-// ===== CHANGE 1: SETTINGS NEVER RESET - NEW =====
 const DEFAULT_SETTINGS = { antilink: false, antilinkAction: 'warn', antidelete: false, antistatus: false, antistatusAction: 'warn', autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false, anticrash: true, antigcban: true };
 function loadSettingsFile() {
   try {
@@ -55,7 +54,7 @@ if (fs.existsSync(cmdDir)) {
   }
 } else { console.log('⚠️ No commands folder found!'); }
 
-// ===== MENU ONLY CHANGED - YOUR STYLE KEPT + NEW COMMANDS + SUDO + BIBLE + DICTIONARY IN LIFE =====
+// ===== MENU - ADDED CATEGORY BOX AFTER BOT INFO =====
 const MENU = `╭━━━━━━━━━━━━━━━━╮
 ┃  🤖 𝐆𝟒𝐒 | 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
@@ -67,6 +66,13 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ 💻 𝐏𝐥𝐚𝐭𝐟𝐨𝐫𝐦 : 𝐋𝐢𝐧𝐮𝐱
 │ ⚙️ 𝐌𝐨𝐝𝐞 : 𝐏𝐮𝐛𝐥𝐢𝐜
 └────────────┘
+
+╭─ 📂 𝐂𝐀𝐓𝐄𝐆𝐎𝐑𝐈𝐄𝐒 ──╮
+│ .𝐥𝐢𝐟𝐞  .𝐭𝐨𝐨𝐥𝐬  .𝐠𝐚𝐦𝐞𝐬
+│ .𝐬𝐚  .𝐠𝐫𝐨𝐮𝐩  .𝐝𝐨𝐰𝐧𝐥𝐨𝐚𝐝
+│ .𝐞𝐩𝐡𝐨𝐭𝐨  .𝐬𝐞𝐚𝐫𝐜𝐡  .𝐚𝐢
+│ 📂 𝐓𝐲𝐩𝐞 .𝐥𝐢𝐟𝐞 𝐭𝐨 𝐬𝐞𝐞 𝐨𝐧𝐥𝐲 𝐋𝐈𝐅𝐄
+╰─────────────╯
 
 ╭─ ✨ 𝐀𝐈 ──╮
 │ .𝐚𝐢  .𝐠𝐩𝐭  .𝐜𝐡𝐚𝐭𝐛𝐨𝐭
@@ -392,8 +398,6 @@ No delays. No excuses. We build. 👑
       const isOwner = m.key.fromMe || senderNumClean === ownerNumClean || senderAltClean === ownerNumClean || String(rawSender).includes(OWNER) || from.includes(OWNER) || senderNumClean.endsWith(ownerNumClean.slice(-9)) || senderAltClean.endsWith(ownerNumClean.slice(-9));
       const reply = (t) => { if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m }); return sock.sendMessage(from, t, { quoted: m }); };
 
-      // ===== SUDO + PRIVATE MODE - ONLY TOUCH 2 =====
-      // Owner ALWAYS sudo, Max 5, sudo can use bot even in PRIVATE mode
       let isSudo = isOwner;
       try {
         let sList = [];
@@ -402,19 +406,15 @@ No delays. No excuses. We build. 👑
         if (!sList.includes(OWNER)) { sList.unshift(OWNER); try { fs.writeFileSync(path.join(__dirname, 'sudo.json'), JSON.stringify(sList.slice(0,5), null, 2)); } catch {} }
         const sNum = String(rawSender).split('@')[0].replace(/[^0-9]/g, '');
         if (sList.includes(sNum) || sNum.endsWith(OWNER.slice(-9)) || sList.some(n => sNum.endsWith(String(n).slice(-9)))) isSudo = true;
-        // Private mode check - only Owner + Sudo can use bot
         let md = { mode: 'public' };
         try { md = JSON.parse(fs.readFileSync(path.join(__dirname, 'mode.json'), 'utf8')); } catch {}
         if (md.mode === 'private' && !isOwner && !isSudo) {
-          // Allow menu/ping/owner/alive so people know bot is private, block rest
           const low = (text || '').trim().toLowerCase();
           if (low !== '.menu' && low !== '.ping' && low !== '.owner' && low !== '.alive' && !low.startsWith('.menu ') && !low.startsWith('.ping ')) {
-            // Don't spam - only reply once per private block? Just silently ignore to avoid spam, but tell once
             continue;
           }
         }
       } catch {}
-      // ===== END SUDO =====
 
       const antistatusCmd = commands.get('antistatus');
       if (antistatusCmd?.check && from.endsWith('@g.us') && !isOwner && !text.startsWith('.')) {
@@ -591,6 +591,31 @@ No delays. No excuses. We build. 👑
         }
         continue;
       }
+      // ===== KING MOVE: TYPO CORRECTION + CATEGORY FALLBACK =====
+      // If cmd is not a real command, suggest closest command
+      const knownInIndex = ['menu','ping','alive','uptime','repo','sc','script','source','owner','botimage','botpic','botimg','antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban','resetwarn','unwarn','delstatus','tagall','kick','sticker','google','search','g','imagine','draw','img','fb','facebook','ig','insta','instagram','tt','tiktok','ephoto','ephoto1','mode','ai','gpt','ask','chat','heist','rob','steal','balance','bal','coins','money','daily','haul','taxi','slots','slot','myid'];
+      if (!commands.has(cmd) && !knownInIndex.includes(cmd)) {
+        const allCmds = [...new Set([...commands.keys(), ...knownInIndex])];
+        function lev(a, b) {
+          const m = a.length, n = b.length;
+          const d = Array.from({length: m+1}, (_, i) => [i]);
+          for (let j=0;j<=n;j++) d[0][j]=j;
+          for (let i=1;i<=m;i++) for (let j=1;j<=n;j++) d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1] + (a[i-1]===b[j-1]?0:1));
+          return d[m][n];
+        }
+        let best = null, bestScore = 999;
+        for (const c of allCmds) {
+          const s = lev(cmd, c);
+          if (s < bestScore) { bestScore = s; best = c; }
+        }
+        if (best && bestScore <= 2) {
+          await reply(`❌ *Command Not Found*\n\nYou typed: *.${cmd}*\nDid you mean *${best}*?\n\nTry *.${best}* or *.menu* for all commands.\n\n> _Powered by Da Licco x G4S_`);
+        } else {
+          await reply(`❌ *Command Not Found*\n\nYou typed: *.${cmd}*\n\nType *.menu* to see all commands.\n\n> _Powered by Da Licco x G4S_`);
+        }
+        continue;
+      }
+      // ===== END KING MOVE =====
       const plugin = commands.get(cmd);
       if (plugin) {
         try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, isSudo, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }

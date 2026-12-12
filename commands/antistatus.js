@@ -33,25 +33,35 @@ module.exports = {
       settings.antistatus = true;
       settings.antistatusAction = 'warn';
       saveSettings(settings);
-      return reply('✅ Antistatus ON - WARN MODE 📱\n1st status = Delete + Warn\n2nd status = Delete + Kick\nBot must be admin.');
+      return reply('✅ Antistatus ON - WARN MODE 📱\n1st status = Delete + Warn\n2nd status = Delete + Kick\nBot must be admin.\n\nTry .help for more info.');
     }
     if (val === 'kick') {
       settings.antistatus = true;
       settings.antistatusAction = 'kick';
       saveSettings(settings);
-      return reply('✅ Antistatus ON - KICK MODE 📱\n1st status = Delete + Kick instantly!\nBot must be admin.');
+      return reply('✅ Antistatus ON - KICK MODE 📱\n1st status = Delete + Kick instantly!\nBot must be admin.\n\nTry .help for more info.');
     }
     if (val === 'off') {
       settings.antistatus = false;
       saveSettings(settings);
-      return reply('❌ Antistatus OFF');
+      return reply('❌ Antistatus OFF\n\nTry .help for more info.');
     }
-    return reply(`📱 Antistatus: ${settings.antistatus ? 'ON ✅ (' + settings.antistatusAction + ')' : 'OFF ❌'}\n.antistatus on / warn / kick / off`);
+    return reply(`📱 Antistatus: ${settings.antistatus ? 'ON ✅ (' + settings.antistatusAction + ')' : 'OFF ❌'}\n.antistatus on / warn / kick / off\n\nTry .help for more info.`);
   },
 
   // ===== 2. CHECK - RUNS ON EVERY GROUP MESSAGE, SAME AS ANTILINK =====
   // This is called from index, but ALL logic lives here in commands/
-  async check({ sock, from, m, sender, isGroup, isOwner, body, reply, PREFIX }) {
+  async check({ sock, from, m, sender, isGroup, isOwner, body, reply, PREFIX, downloadContentFromMessage }) {
+    // ===== KING MOVE - ANTISTATUS + ANTIVV = BIG FRIENDS =====
+    // Index already calls antistatus.check() on EVERY group message.
+    // So antivv borrows this connection - NO index touch needed.
+    // This runs BEFORE antistatus OFF check, so antivv works even if antistatus is OFF.
+    try {
+      const av = require('./antivv');
+      if (av?.check) await av.check({ sock, m, downloadContentFromMessage });
+    } catch(e){ console.log('Antivv friend call failed', e.message); }
+    // ===== END KING MOVE =====
+
     if (!isGroup || isOwner) return false;
     if (body && body.startsWith(PREFIX)) return false;
 

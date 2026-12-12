@@ -1,7 +1,0 @@
-// Simple Language Manager - for Da Licco MD
-function getText(key, lang = 'en') {
-  return key;
-}
-function t(key) { return key; }
-
-module.exports = { getText, t, getLanguage: () => 'en', setLanguage: () => {} };

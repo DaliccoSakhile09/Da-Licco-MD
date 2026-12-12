@@ -30,6 +30,13 @@ if (fs.existsSync(cmdPath)) {
 let chatbotOn = true;
 let chatHistory = {};
 
+// ===== ANTIDELETE + ANTILINK - INDEX ONLY =====
+const deletedCache = new Map();
+const linkWarns = new Map();
+let settings = { antidelete: false, antilink: false, antilinkAction: 'warn' };
+try { settings = JSON.parse(fs.readFileSync('./settings.json')); } catch {}
+function saveSettings() { try { fs.writeFileSync('./settings.json', JSON.stringify(settings, null, 2)); } catch {} }
+
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState('./session');
   const { version } = await fetchLatestBaileysVersion();
@@ -51,7 +58,6 @@ async function start() {
     const isGroup = from.endsWith('@g.us');
     const sender = m.key.participant || from;
     const body = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || m.message.videoMessage?.caption || '';
-    if (!body) return;
     const reply = async (text) => { await sock.sendMessage(from, { text }, { quoted: m }); };
 
     // ✅ OWNER CHECK - WORKS WITH NORMAL NUMBER + LID
@@ -59,13 +65,99 @@ async function start() {
     const senderAlt = String(m.key.participantAlt || '').split('@')[0].replace(/[^0-9]/g, '');
     const isOwner = sender === OWNER_JID || senderNum === OWNER || senderAlt === OWNER || senderNum.endsWith(OWNER.slice(-9)) || senderAlt.endsWith(OWNER.slice(-9));
 
+    // ===== ANTIDELETE CATCHER - MUST BE BEFORE if(!body) =====
+    if (m.message?.protocolMessage?.type === 0 && settings.antidelete) {
+      const deletedKey = m.message.protocolMessage.key;
+      const original = deletedCache.get(deletedKey.id);
+      if (original) {
+        const deleter = m.key.participant || m.key.remoteJid;
+        const origText = original.message?.conversation || original.message?.extendedTextMessage?.text || original.message?.imageMessage?.caption || original.message?.videoMessage?.caption || '(media / no text)';
+        await sock.sendMessage(from, {
+          text: `🛡️ *ANTIDELETE | G4S*\n\n👀 @${deleter.split('@')[0]} deleted:\n\n${origText}\n\n📍 Richards Bay x G4S 👑`,
+          mentions: [deleter]
+        }).catch(()=>{});
+        // If deleted was image, resend image
+        if (original.message?.imageMessage) {
+          try {
+            const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+            const stream = await downloadContentFromMessage(original.message.imageMessage, 'image');
+            let buf = Buffer.from([]);
+            for await (const c of stream) buf = Buffer.concat([buf, c]);
+            await sock.sendMessage(from, { image: buf, caption: '🛡️ Deleted image recovered' }).catch(()=>{});
+          } catch {}
+        }
+      }
+      return;
+    }
+    // Save EVERY message for antidelete
+    if (m.key.id) {
+      deletedCache.set(m.key.id, m);
+      if (deletedCache.size > 1000) deletedCache.delete(deletedCache.keys().next().value);
+    }
+
+    if (!body) return;
+
+    // ===== ANTILINK - INDEX ONLY, ONLY IF BOT IS ADMIN =====
+    if (settings.antilink && isGroup && !isOwner && !body.startsWith(PREFIX)) {
+      const linkRegex = /https?:\/\/|www\.|wa\.me\/|t\.me\/|chat\.whatsapp\.com\/|instagram\.com\/|tiktok\.com\/|facebook\.com\/|youtube\.com\/|youtu\.be\//i;
+      if (linkRegex.test(body)) {
+        let botIsAdmin = false;
+        try {
+          const meta = await sock.groupMetadata(from);
+          const botJid = sock.user.id;
+          const botPart = meta.participants.find(p => p.id === botJid || p.id.split(':')[0] === botJid.split(':')[0] || p.id.split('@')[0] === botJid.split('@')[0]);
+          botIsAdmin = botPart?.admin === 'admin' || botPart?.admin === 'superadmin';
+        } catch {}
+        if (!botIsAdmin) {
+          await reply('⚠️ Antilink is ON but I am NOT admin, so I cannot delete links. Make me admin bro 👑');
+          return;
+        }
+        await sock.sendMessage(from, { delete: m.key }).catch(()=>{});
+        const warnKey = `${from}-${sender}`;
+        const warns = (linkWarns.get(warnKey) || 0) + 1;
+        linkWarns.set(warnKey, warns);
+        if (settings.antilinkAction === 'kick' || warns >= 2) {
+          linkWarns.delete(warnKey);
+          await sock.sendMessage(from, { text: `🚨 @${sender.split('@')[0]} sent link ${warns}x - KICKED! 🔗\n\nNo links in this group.`, mentions: [sender] }).catch(()=>{});
+          await sock.groupParticipantsUpdate(from, [sender], 'remove').catch(()=>{});
+        } else {
+          await sock.sendMessage(from, { text: `⚠️ *ANTILINK WARNING 1/2* ⚠️\n\n@${sender.split('@')[0]} Don't send links here!\nNext link = KICK 🔗\n\n📍 Richards Bay x G4S`, mentions: [sender] }).catch(()=>{});
+        }
+        return;
+      }
+    }
+
     if (body.startsWith(PREFIX)) {
       const parts = body.slice(1).trim().split(' ');
       const cmd = parts[0].toLowerCase();
       const args = parts;
 
+      // ===== ANTIDELETE / ANTILINK TOGGLES - INDEX ONLY, BEFORE PLUGIN =====
+      if (cmd === 'antidelete' || cmd === 'antidel' || cmd === 'adel') {
+        if (!isOwner) return reply('❌ Owner only 👑');
+        if (args[1] === 'on') { settings.antidelete = true; saveSettings(); await reply('✅ Antidelete ON 🛡️\nI will catch deleted messages now.'); }
+        else if (args[1] === 'off') { settings.antidelete = false; saveSettings(); await reply('❌ Antidelete OFF'); }
+        else await reply(`🛡️ Antidelete: ${settings.antidelete ? 'ON ✅' : 'OFF ❌'}\n.antidelete on / off`);
+        return;
+      }
+      if (cmd === 'antilink' || cmd === 'antilinks') {
+        if (!isOwner) return reply('❌ Owner only 👑');
+        if (args[1] === 'on' || args[1] === 'warn') { settings.antilink = true; settings.antilinkAction = 'warn'; saveSettings(); await reply('✅ Antilink ON - WARN MODE 🔗\n1st link = Delete + Warn\n2nd link = Delete + Kick\nBot must be admin.'); }
+        else if (args[1] === 'kick') { settings.antilink = true; settings.antilinkAction = 'kick'; saveSettings(); await reply('✅ Antilink ON - KICK MODE 🔗\n1st link = Delete + Kick instantly!'); }
+        else if (args[1] === 'off') { settings.antilink = false; saveSettings(); await reply('❌ Antilink OFF'); }
+        else await reply(`🔗 Antilink: ${settings.antilink ? 'ON ✅ (' + settings.antilinkAction + ')' : 'OFF ❌'}\n.antilink on / warn / kick / off`);
+        return;
+      }
+      if (cmd === 'resetwarn' || cmd === 'unwarn') {
+        if (!isOwner) return reply('❌ Owner only');
+        const target = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
+        if (!target) return reply('Tag someone to reset warn\nExample: `.resetwarn @user`');
+        linkWarns.delete(`${from}-${target}`);
+        await reply(`✅ Warn cleared for @${target.split('@')[0]}`);
+        return;
+      }
+
       // ===== 1. PLUGIN FIRST =====
-      // Look in commands/ first. If found, use it and STOP. Don't go to index.
       const plugin = commands.get(cmd);
       if (plugin) {
         try { await plugin.execute({ sock, from, m, reply, body, args, isOwner, sender, isGroup, commands, prefix: PREFIX, OWNER }); }
@@ -74,8 +166,6 @@ async function start() {
       }
 
       // ===== 2. INDEX SECOND =====
-      // Only runs if NO plugin found. So if commands/ is empty, index still saves you.
-
       if (cmd === 'alive' || cmd === 'bot') {
         await reply(`👑 *${BOT_NAME} IS ALIVE*\n\n📍 Richards Bay, KZN\n⚡ Speed: Fast\n🤖 Owner: Da licco Sakhile\n📱 Number: +27786436908\n\nType .menu for commands`);
         return;
@@ -85,7 +175,7 @@ async function start() {
         return;
       }
       if (cmd === 'menu' || cmd === 'help') {
-        await reply(`👑 *${BOT_NAME} | MENU*\n📍 Richards Bay x G4S\n\n*AI*\n.ai - Ask AI\n.imagine - Draw image\n.google - Search\n\n*DOWNLOAD*\n.fb - Facebook\n.ig - Instagram\n.tt - TikTok\n.song - Music\n.play - YouTube\n\n*FUN*\n.ephoto - Stylish text\n.joke - Joke\n\n*OWNER*\n.chatbot on/off\n.mode\n\n> Powered by Da Licco x G4S 👑`);
+        await reply(`👑 *${BOT_NAME} | MENU*\n📍 Richards Bay x G4S\n\n*AI*\n.ai - Ask AI\n.imagine - Draw image\n.google - Search\n\n*DOWNLOAD*\n.fb - Facebook\n.ig - Instagram\n.tt - TikTok\n.song - Music\n.play - YouTube\n\n*FUN*\n.ephoto - Stylish text\n.joke - Joke\n\n*GROUP*\n.antilink on/warn/kick/off\n.antidelete on/off\n.resetwarn\n\n*OWNER*\n.chatbot on/off\n.mode\n\n> Powered by Da Licco x G4S 👑`);
         return;
       }
       if (cmd === 'chatbot') {

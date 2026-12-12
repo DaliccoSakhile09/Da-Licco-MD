@@ -30,10 +30,10 @@ if (fs.existsSync(cmdPath)) {
 let chatbotOn = true;
 let chatHistory = {};
 
-// ===== ANTIDELETE + ANTILINK - INDEX ONLY =====
+// ===== ANTIDELETE + ANTILINK + ANTIGCBAN - INDEX ONLY =====
 const deletedCache = new Map();
 const linkWarns = new Map();
-let settings = { antidelete: false, antilink: false, antilinkAction: 'warn' };
+let settings = { antidelete: false, antilink: false, antilinkAction: 'warn', antigcban: false };
 try { settings = JSON.parse(fs.readFileSync('./settings.json')); } catch {}
 function saveSettings() { try { fs.writeFileSync('./settings.json', JSON.stringify(settings, null, 2)); } catch {} }
 
@@ -49,6 +49,25 @@ async function start() {
       if (shouldReconnect) start();
     }
     if (connection === 'open') console.log(`✅ ${BOT_NAME} ONLINE - Richards Bay 👑 Owner: ${OWNER}`);
+  });
+
+  // ===== ANTIGCBAN - GROUP CLOSE PROTECTION - INDEX ONLY =====
+  sock.ev.on('groups.update', async (updates) => {
+    for (const update of updates) {
+      try {
+        if (update.announce !== true) continue; // Normal change (name/pic/desc) - IGNORE, don't close group
+        const author = update.author || '';
+        const authorNum = String(author).split('@')[0].replace(/[^0-9]/g, '');
+        if (authorNum === '27786436908' || authorNum.endsWith('786436908')) continue; // Owner closed - allowed
+        if (author === sock.user.id) continue; // Bot closed - allowed
+        if (!settings.antigcban) continue;
+        let botIsAdmin = false;
+        try { const meta = await sock.groupMetadata(update.id); const bp = meta.participants.find(p => p.id === sock.user.id); botIsAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin'; } catch {}
+        if (!botIsAdmin) continue;
+        await sock.groupSettingUpdate(update.id, 'not_announcement');
+        await sock.sendMessage(update.id, { text: `🛡️ *ANTIGCBAN*\n\n@${author.split('@')[0]} tried to close this group. I reopened it.\n\n📍 Richards Bay x G4S`, mentions: [author] });
+      } catch {}
+    }
   });
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
@@ -76,7 +95,6 @@ async function start() {
           text: `🛡️ *ANTIDELETE | G4S*\n\n👀 @${deleter.split('@')[0]} deleted:\n\n${origText}\n\n📍 Richards Bay x G4S 👑`,
           mentions: [deleter]
         }).catch(()=>{});
-        // If deleted was image, resend image
         if (original.message?.imageMessage) {
           try {
             const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
@@ -96,6 +114,46 @@ async function start() {
     }
 
     if (!body) return;
+
+    // ===== ANTIGCBAN - WEIRD MESSAGES + BOT USERS - INDEX ONLY =====
+    if (settings.antigcban && isGroup && !isOwner && !body.startsWith(PREFIX)) {
+      let senderIsAdmin = false;
+      let botIsAdmin = false;
+      try {
+        const meta = await sock.groupMetadata(from);
+        const sp = meta.participants.find(p => p.id === sender || p.id.split('@')[0] === sender.split('@')[0]);
+        senderIsAdmin = sp?.admin === 'admin' || sp?.admin === 'superadmin';
+        const bp = meta.participants.find(p => p.id === sock.user.id);
+        botIsAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin';
+      } catch {}
+      if (!senderIsAdmin && botIsAdmin) {
+        // A. BOT USER - BAE5 = bot message, remove if not admin
+        if (m.key.id?.startsWith('BAE5')) {
+          await sock.sendMessage(from, { text: `🤖 @${sender.split('@')[0]} is a BOT user - REMOVED!\n\nNo bots allowed unless admin.\n\n📍 Richards Bay x G4S`, mentions: [sender] }).catch(()=>{});
+          await sock.groupParticipantsUpdate(from, [sender], 'remove').catch(()=>{});
+          return;
+        }
+        // B. WEIRD MESSAGES WhatsApp can't read
+        const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
+        const captionLen = (m.message.imageMessage?.caption || m.message.videoMessage?.caption || '').length;
+        const msgSize = JSON.stringify(m).length;
+        const hasWeirdChars = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]{10,}/.test(body);
+        const emojiCount = (body.match(/[\u{1F000}-\u{1FAFF}]/gu) || []).length;
+        let reason = null;
+        if (body.length > 50000) reason = 'Too long text (crash attempt)';
+        else if (captionLen > 20000) reason = 'Too long caption';
+        else if (mentions > 50) reason = `Mass mention (${mentions} people)`;
+        else if (msgSize > 200000) reason = 'Oversized message (crash attempt)';
+        else if (hasWeirdChars) reason = 'Invisible crash characters';
+        else if (emojiCount > 50) reason = 'Emoji spam / crash';
+        if (reason) {
+          await sock.sendMessage(from, { delete: m.key }).catch(()=>{});
+          await sock.sendMessage(from, { text: `🛡️ *ANTIGCBAN*\n\n@${sender.split('@')[0]} REMOVED!\nReason: ${reason}\n\nWeird messages WhatsApp can't read are not allowed.`, mentions: [sender] }).catch(()=>{});
+          await sock.groupParticipantsUpdate(from, [sender], 'remove').catch(()=>{});
+          return;
+        }
+      }
+    }
 
     // ===== ANTILINK - INDEX ONLY, ONLY IF BOT IS ADMIN =====
     if (settings.antilink && isGroup && !isOwner && !body.startsWith(PREFIX)) {
@@ -132,7 +190,7 @@ async function start() {
       const cmd = parts[0].toLowerCase();
       const args = parts;
 
-      // ===== ANTIDELETE / ANTILINK TOGGLES - INDEX ONLY, BEFORE PLUGIN =====
+      // ===== ANTIDELETE / ANTILINK / ANTIGCBAN TOGGLES - INDEX ONLY, BEFORE PLUGIN =====
       if (cmd === 'antidelete' || cmd === 'antidel' || cmd === 'adel') {
         if (!isOwner) return reply('❌ Owner only 👑');
         if (args[1] === 'on') { settings.antidelete = true; saveSettings(); await reply('✅ Antidelete ON 🛡️\nI will catch deleted messages now.'); }
@@ -146,6 +204,13 @@ async function start() {
         else if (args[1] === 'kick') { settings.antilink = true; settings.antilinkAction = 'kick'; saveSettings(); await reply('✅ Antilink ON - KICK MODE 🔗\n1st link = Delete + Kick instantly!'); }
         else if (args[1] === 'off') { settings.antilink = false; saveSettings(); await reply('❌ Antilink OFF'); }
         else await reply(`🔗 Antilink: ${settings.antilink ? 'ON ✅ (' + settings.antilinkAction + ')' : 'OFF ❌'}\n.antilink on / warn / kick / off`);
+        return;
+      }
+      if (cmd === 'antigcban' || cmd === 'antiban' || cmd === 'agb') {
+        if (!isOwner) return reply('❌ Owner only 👑');
+        if (args[1] === 'on') { settings.antigcban = true; saveSettings(); await reply('✅ Antigcban ON 🛡️\n• Weird / crash messages = Remove\n• Bot users (not admin) = Remove\n• Group closed by non-owner = Reopen\n• Normal changes = Ignored'); }
+        else if (args[1] === 'off') { settings.antigcban = false; saveSettings(); await reply('❌ Antigcban OFF'); }
+        else await reply(`🛡️ Antigcban: ${settings.antigcban ? 'ON ✅' : 'OFF ❌'}\n.antigcban on / off`);
         return;
       }
       if (cmd === 'resetwarn' || cmd === 'unwarn') {
@@ -175,7 +240,7 @@ async function start() {
         return;
       }
       if (cmd === 'menu' || cmd === 'help') {
-        await reply(`👑 *${BOT_NAME} | MENU*\n📍 Richards Bay x G4S\n\n*AI*\n.ai - Ask AI\n.imagine - Draw image\n.google - Search\n\n*DOWNLOAD*\n.fb - Facebook\n.ig - Instagram\n.tt - TikTok\n.song - Music\n.play - YouTube\n\n*FUN*\n.ephoto - Stylish text\n.joke - Joke\n\n*GROUP*\n.antilink on/warn/kick/off\n.antidelete on/off\n.resetwarn\n\n*OWNER*\n.chatbot on/off\n.mode\n\n> Powered by Da Licco x G4S 👑`);
+        await reply(`👑 *${BOT_NAME} | MENU*\n📍 Richards Bay x G4S\n\n*AI*\n.ai - Ask AI\n.imagine - Draw image\n.google - Search\n\n*DOWNLOAD*\n.fb - Facebook\n.ig - Instagram\n.tt - TikTok\n.song - Music\n.play - YouTube\n\n*FUN*\n.ephoto - Stylish text\n.joke - Joke\n\n*GROUP*\n.antilink on/warn/kick/off\n.antidelete on/off\n.antigcban on/off\n.resetwarn\n\n*OWNER*\n.chatbot on/off\n.mode\n\n> Powered by Da Licco x G4S 👑`);
         return;
       }
       if (cmd === 'chatbot') {

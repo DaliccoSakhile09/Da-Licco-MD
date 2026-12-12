@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS = { antilink: false, antilinkAction: 'warn', antidelete: 
 function loadSettingsFile() {
   try {
     const file = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings.json'), 'utf8'));
-    return { ...DEFAULT_SETTINGS, ...file }; // file wins, never overwrite ON with OFF
+    return { ...DEFAULT_SETTINGS, ...file };
   } catch {
     try { fs.writeFileSync(path.join(__dirname, 'settings.json'), JSON.stringify(DEFAULT_SETTINGS, null, 2)); } catch {}
     return { ...DEFAULT_SETTINGS };
@@ -33,8 +33,8 @@ global.welcomeGroups = global.welcomeGroups || new Set();
 global.goodbyeGroups = global.goodbyeGroups || new Set();
 global.msgCache = global.msgCache || new Map();
 global.gcbanTracker = global.gcbanTracker || new Map();
-const linkWarns = new Map(); // CHANGE: for antilink warn 1/2
-const deletedCache = new Map(); // CHANGE: for antidelete protocol
+const linkWarns = new Map();
+const deletedCache = new Map();
 
 function loadJson(file, def){ try{ return JSON.parse(fs.readFileSync(path.join(__dirname, file))); }catch{ return def; } }
 function saveJson(file, data){ fs.writeFileSync(path.join(__dirname, file), JSON.stringify(data, null, 2)); }
@@ -55,7 +55,7 @@ if (fs.existsSync(cmdDir)) {
   }
 } else { console.log('⚠️ No commands folder found!'); }
 
-// ===== OLD MENU - YOUR STYLE - UNTOUCHED + resetwarn added =====
+// ===== MENU ONLY CHANGED - YOUR STYLE KEPT =====
 const MENU = `╭━━━━━━━━━━━━━━━━╮
 ┃  🤖 𝐆𝟒𝐒 | 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
@@ -70,25 +70,35 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 
 ╭─ ✨ 𝐀𝐈 ──╮
 │ .𝐚𝐢  .𝐠𝐩𝐭  .𝐜𝐡𝐚𝐭𝐛𝐨𝐭
-│ .𝐦𝐨𝐝𝐞  .𝐢𝐦𝐚𝐠𝐢𝐧𝐞  .𝐝𝐫𝐚𝐠𝐨𝐧
+│ .𝐦𝐨𝐝𝐞  .𝐢𝐦𝐚𝐠𝐢𝐧𝐞
 ╰──────────╯
 
 ╭─ 👑 𝐎𝐖𝐍𝐄𝐑 ──╮
 │ .𝐯𝐯  .𝐯𝐯𝟐  .𝐝𝐞𝐥𝐬𝐭𝐚𝐭𝐮𝐬
 │ .𝐚𝐧𝐭𝐢𝐥𝐢𝐧𝐤  .𝐚𝐧𝐭𝐢𝐝𝐞𝐥𝐞𝐭𝐞
 │ .𝐚𝐧𝐭𝐢𝐬𝐭𝐚𝐭𝐮𝐬  .𝐚𝐮𝐭𝐨𝐯𝐢𝐞𝐰𝐬𝐭𝐚𝐭𝐮𝐬
-│ .𝐚𝐮𝐭𝐨𝐫𝐞𝐚𝐜𝐭  .𝐚𝐧𝐭𝐢𝐛𝐨𝐭
+│ .𝐚𝐮𝐭𝐨𝐫𝐞𝐚𝐜𝐭
 │ .𝐚𝐮𝐭𝐨𝐫𝐞𝐚𝐝  .𝐚𝐥𝐰𝐚𝐲𝐬𝐨𝐧𝐥𝐢𝐧𝐞
 │ .𝐛𝐥𝐨𝐜𝐤  .𝐮𝐧𝐛𝐥𝐨𝐜𝐤
 │ .𝐝𝐞𝐥  .𝐥𝐞𝐚𝐯𝐞
 │ .𝐩𝐢𝐧𝐠  .𝐚𝐥𝐢𝐯𝐞  .𝐮𝐩𝐭𝐢𝐦𝐞  .𝐦𝐞𝐧𝐮
 │ .𝐨𝐰𝐧𝐞𝐫  .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞  .𝐫𝐞𝐩𝐨
+│ .𝐦𝐲𝐢𝐝  .𝐚𝐧𝐭𝐢𝐜𝐫𝐚𝐬𝐡
 ╰─────────────╯
 
 ╭─ 🎭 𝐆𝐀𝐌𝐄 | 𝐆𝟒𝐒 ──╮
 │ .𝐡𝐞𝐢𝐬𝐭  .𝐛𝐚𝐥  .𝐝𝐚𝐢𝐥𝐲
 │ .𝐡𝐚𝐮𝐥  .𝐭𝐚𝐱𝐢  .𝐬𝐥𝐨𝐭𝐬
+│ .𝐫𝐨𝐚𝐬𝐭  - 𝐑𝐨𝐚𝐬𝐭 𝐟𝐨𝐫 𝐅𝐮𝐧
 │ 🛡️ 𝐆𝟒𝐒 𝐆𝐚𝐧𝐠 — 𝐏𝐥𝐚𝐲 & 𝐄𝐚𝐫𝐧
+│ ⚠️ 𝐑𝐨𝐚𝐬𝐭 = 𝐆𝐚𝐦𝐢𝐧𝐠 𝐨𝐧𝐥𝐲, 𝐧𝐨 𝐡𝐚𝐫𝐝 𝐟𝐞𝐞𝐥𝐢𝐧𝐠𝐬
+╰──────────╯
+
+╭─ 💛 𝐋𝐈𝐅𝐄 ──╮
+│ .𝐚𝐝𝐯𝐢𝐜𝐞  .𝐪𝐮𝐨𝐭𝐞
+│ .𝐣𝐨𝐤𝐞  .𝐟𝐥𝐢𝐫𝐭
+│ .𝐟𝐚𝐜𝐭  .𝐦𝐨𝐭𝐢𝐯𝐚𝐭𝐢𝐨𝐧
+│ 💛 𝐋𝐢𝐯𝐞, 𝐋𝐚𝐮𝐠𝐡, 𝐋𝐨𝐯𝐞
 ╰──────────╯
 
 ╭─ 📥 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃 ──╮
@@ -106,6 +116,10 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 
 ╭─ 🛠️ 𝐓𝐎𝐎𝐋𝐒 ──╮
 │ .𝐬𝐭𝐢𝐜𝐤𝐞𝐫  .𝐭𝐨𝐢𝐦𝐚𝐠𝐞
+│ .𝐬  - 𝐌𝐚𝐤𝐞 𝐒𝐭𝐢𝐜𝐤𝐞𝐫
+│ .𝐭𝐨𝐯  - 𝐒𝐭𝐢𝐜𝐤𝐞𝐫 𝐭𝐨 𝐕𝐢𝐝𝐞𝐨
+│ .𝐬𝐚𝐯𝐞  - 𝐒𝐚𝐯𝐞 𝐒𝐭𝐚𝐭𝐮𝐬
+│ .𝐡𝐞𝐥𝐩  - 𝐂𝐨𝐧𝐭𝐚𝐜𝐭 𝐎𝐰𝐧𝐞𝐫
 │ .𝐪𝐫𝐜𝐨𝐝𝐞  .𝐰𝐞𝐚𝐭𝐡𝐞𝐫
 │ .𝐝𝐞𝐟𝐢𝐧𝐞  .𝐭𝐭𝐬
 │ .𝐣𝐢𝐝  .𝐠𝐞𝐭𝐩𝐩  .𝐜𝐣𝐢𝐝
@@ -115,7 +129,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 ╰────────────╯
 
 ╭─ 🎨 𝐄𝐏𝐇𝐎𝐓𝐎 ──╮
-│ .𝐧𝐞𝐨𝐧  .𝐜𝐨𝐦𝐢𝐜  .𝐝𝐫𝐚𝐠𝐨𝐧
+│ .𝐧𝐞𝐨𝐧  .𝐜𝐨𝐦𝐢𝐜
 │ .𝐠𝐥𝐢𝐭𝐜𝐡  .𝐠𝐥𝐚𝐬𝐬  .𝐧𝐚𝐫𝐮𝐭𝐨
 │ .𝐥𝐨𝐯𝐞  .𝐫𝐨𝐬𝐞  .𝐪𝐮𝐞𝐞𝐧
 │ .𝐠𝐨𝐥𝐝  .𝐠𝐚𝐥𝐚𝐱𝐲  .𝐟𝐢𝐫𝐞
@@ -133,7 +147,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 
 async function startBot(number) {
   if (sessions.has(number)) return sessions.get(number);
-  settings = loadSettingsFile(); // CHANGE: reload, never reset
+  settings = loadSettingsFile();
   const sessionPath = path.join(__dirname, 'sessions', number);
   await fs.ensureDir(sessionPath);
   const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
@@ -275,16 +289,15 @@ No delays. No excuses. We build. 👑
     } catch(e){ console.log('welcome / antigcban error', e.message); }
   });
 
-  // ===== CHANGE 2: ANTIGCBAN GROUP CLOSE FIX - only if announce=true, not owner/bot =====
   sock.ev.on('groups.update', async (updates) => {
     if (!settings.antigcban) return;
     for (const u of updates) {
       try {
-        if (u.announce !== true) continue; // normal name/pic/desc - IGNORE
+        if (u.announce !== true) continue;
         const author = u.author || '';
         const authorNum = String(author).split('@')[0].replace(/[^0-9]/g, '');
-        if (authorNum === '27786436908' || authorNum.endsWith('786436908')) continue; // owner closed - allowed
-        if (author === sock.user.id) continue; // bot closed - allowed
+        if (authorNum === '27786436908' || authorNum.endsWith('786436908')) continue;
+        if (author === sock.user.id) continue;
         await sock.groupSettingUpdate(u.id, 'not_announcement').catch(()=>{});
         await sock.sendMessage(u.id, { text: `🛡️ *ANTIGCBAN*\n\n@${author.split('@')[0]} tried to close this group. I reopened it.\n\n📍 Richards Bay x G4S`, mentions: [author] }).catch(()=>{});
         console.log('🛡️ G4S AntiGcban: reopened group', u.id);
@@ -331,7 +344,6 @@ No delays. No excuses. We build. 👑
           if (deletedCache.size > 1000) deletedCache.delete(deletedCache.keys().next().value);
         } catch {}
       }
-      // CHANGE: antidelete via protocolMessage - group delete catcher
       if (m.message?.protocolMessage?.type === 0 && settings.antidelete) {
         const original = deletedCache.get(m.message.protocolMessage.key.id);
         if (original) {
@@ -367,14 +379,12 @@ No delays. No excuses. We build. 👑
       const isOwner = m.key.fromMe || senderNumClean === ownerNumClean || senderAltClean === ownerNumClean || String(rawSender).includes(OWNER) || from.includes(OWNER) || senderNumClean.endsWith(ownerNumClean.slice(-9)) || senderAltClean.endsWith(ownerNumClean.slice(-9));
       const reply = (t) => { if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m }); return sock.sendMessage(from, t, { quoted: m }); };
 
-      // ===== CHANGE 3: ANTISTATUS WIRE - 2 LINES ONLY, ALL LOGIC IN commands/antistatus.js =====
       const antistatusCmd = commands.get('antistatus');
       if (antistatusCmd?.check && from.endsWith('@g.us') && !isOwner && !text.startsWith('.')) {
         const handled = await antistatusCmd.check({ sock, from, m, sender: senderId, isGroup: true, isOwner, body: text, reply, PREFIX: '.' }).catch(()=>false);
         if (handled) continue;
       }
 
-      // ===== CHANGE 4: ANTILINK FIX - bot must be admin + warn/kick =====
       if (settings.antilink && from.endsWith('@g.us') && !isOwner && /https?:\/\/|www\.|wa\.me|t\.me|chat\.whatsapp\.com|instagram\.com|tiktok\.com|facebook\.com|youtube\.com|youtu\.be/i.test(text)) {
         let botIsAdmin = false;
         try { const meta = await sock.groupMetadata(from); const bp = meta.participants.find(p => p.id === sock.user.id); botIsAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin'; } catch {}
@@ -392,7 +402,6 @@ No delays. No excuses. We build. 👑
         continue;
       }
 
-      // ===== CHANGE 5: ANTIGCBAN WEIRD MSGS - from new index =====
       if (settings.antigcban && from.endsWith('@g.us') && !isOwner && !text.startsWith('.')) {
         let sAdmin = false, bAdmin = false;
         try { const meta = await sock.groupMetadata(from); const sp = meta.participants.find(p => p.id === senderId); sAdmin = sp?.admin === 'admin' || sp?.admin === 'superadmin'; const bp = meta.participants.find(p => p.id === sock.user.id); bAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin'; } catch {}
@@ -576,10 +585,8 @@ No delays. No excuses. We build. 👑
       if (cmd === 'botimage' || cmd === 'botpic' || cmd === 'botimg') {
         try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: `🤖 *DA-LICCO MD | G4S*\n\n👑 Owner: Da Licco Sakhile\n📱 +27786436908` }, { quoted: m }); } catch(e){ await reply('Botimage failed: ' + e.message); } continue;
       }
-      // CHANGE: toggles now save with saveSettingsFile() so they survive restart
       if (cmd === 'antilink') { settings.antilink = arg === 'on' || arg === 'warn' || arg === 'kick'; if (arg === 'kick') settings.antilinkAction = 'kick'; else if (settings.antilink) settings.antilinkAction = 'warn'; saveSettingsFile(); await reply(`Antilink ${settings.antilink ? 'ON ✅ (' + settings.antilinkAction + ')' : 'OFF ❌'}`); continue; }
       if (cmd === 'antidelete') { settings.antidelete = arg === 'on'; saveSettingsFile(); await reply(`Antidelete ${settings.antidelete ? 'ON ✅' : 'OFF ❌'}\nDeleted messages will be sent to you (owner) in DM.`); continue; }
-      // NOTE: antistatus toggle is in commands/antistatus.js - plugin handles it, NOT here
       if (cmd === 'autoviewstatus') { settings.autoviewstatus = arg === 'on'; saveSettingsFile(); await reply(`AutoViewStatus ${settings.autoviewstatus ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'autoreact') { settings.autoreact = arg === 'on'; saveSettingsFile(); await reply(`AutoReact ${settings.autoreact ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'antibot') { settings.antibot = arg === 'on'; saveSettingsFile(); await reply(`Antibot ${settings.antibot ? 'ON ✅' : 'OFF ❌'}`); continue; }
@@ -598,7 +605,6 @@ No delays. No excuses. We build. 👑
           else { const stream = await downloadContentFromMessage(img, 'image'); let buffer = Buffer.from([]); for await (const chunk of stream) buffer = Buffer.concat([buffer, chunk]); await sock.sendMessage(from, { sticker: buffer }, { quoted: m }); }
         } catch(e){ await reply('Sticker failed: ' + e.message); } continue;
       }
-      // CHANGE: new index fallbacks - google / imagine / fb / ig / tt / ephoto - were missing in old
       if (cmd === 'google' || cmd === 'search' || cmd === 'g') {
         const query = args.slice(1).join(' ');
         if (!query) { await reply('🔍 What should I search?\nExample: `.google Da Licco`'); continue; }
@@ -720,4 +726,4 @@ async function autoStartAll() {
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) { try { await startBot(num); await new Promise(r => setTimeout(r, 1000)); } catch(e){ console.log(`❌ Failed ${num}:`, e.message); } }
 }
-autoStartAll();
+autoStartAll(); 

@@ -55,7 +55,7 @@ if (fs.existsSync(cmdDir)) {
   }
 } else { console.log('⚠️ No commands folder found!'); }
 
-// ===== MENU ONLY CHANGED - YOUR STYLE KEPT =====
+// ===== MENU ONLY CHANGED - YOUR STYLE KEPT + NEW COMMANDS + SUDO =====
 const MENU = `╭━━━━━━━━━━━━━━━━╮
 ┃  🤖 𝐆𝟒𝐒 | 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
@@ -84,6 +84,8 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐩𝐢𝐧𝐠  .𝐚𝐥𝐢𝐯𝐞  .𝐮𝐩𝐭𝐢𝐦𝐞  .𝐦𝐞𝐧𝐮
 │ .𝐨𝐰𝐧𝐞𝐫  .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞  .𝐫𝐞𝐩𝐨
 │ .𝐦𝐲𝐢𝐝  .𝐚𝐧𝐭𝐢𝐜𝐫𝐚𝐬𝐡
+│ .𝐬𝐮𝐝𝐨  .𝐥𝐢𝐬𝐭𝐬𝐮𝐝𝐨  .𝐝𝐞𝐥𝐬𝐮𝐝𝐨
+│ 👑 𝐒𝐮𝐝𝐨 = 𝐂𝐚𝐧 𝐮𝐬𝐞 𝐛𝐨𝐭 𝐢𝐧 𝐏𝐫𝐢𝐯𝐚𝐭𝐞
 ╰─────────────╯
 
 ╭─ 🎭 𝐆𝐀𝐌𝐄 | 𝐆𝟒𝐒 ──╮
@@ -99,6 +101,12 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐣𝐨𝐤𝐞  .𝐟𝐥𝐢𝐫𝐭
 │ .𝐟𝐚𝐜𝐭  .𝐦𝐨𝐭𝐢𝐯𝐚𝐭𝐢𝐨𝐧
 │ 💛 𝐋𝐢𝐯𝐞, 𝐋𝐚𝐮𝐠𝐡, 𝐋𝐨𝐯𝐞
+╰──────────╯
+
+╭─ 🇿🇦 𝐒𝐀 ──╮
+│ .𝐥𝐨𝐚𝐝𝐬𝐡𝐞𝐝𝐝𝐢𝐧𝐠  .𝐧𝐞𝐰𝐬
+│ .𝐥𝐨𝐚𝐝𝐬𝐡𝐞𝐝𝐝𝐢𝐧𝐠 𝐃𝐮𝐫𝐛𝐚𝐧
+│ 🇿🇦 𝐖𝐡𝐨𝐥𝐞 𝐒𝐨𝐮𝐭𝐡 𝐀𝐟𝐫𝐢𝐜𝐚
 ╰──────────╯
 
 ╭─ 📥 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃 ──╮
@@ -126,6 +134,9 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐢𝐝  .𝐠𝐞𝐭𝐥𝐢𝐝  .𝐭𝐨𝐮𝐫𝐥
 │ .𝐭𝐚𝐤𝐞  .𝐚𝐭𝐭𝐩
 │ .𝐭𝐨𝐢𝐦𝐠  .𝐭𝐨𝐯𝐢𝐝𝐞𝐨
+│ .𝐭𝐨𝐝𝐨  .𝐧𝐨𝐭𝐞
+│ .𝐭𝐨𝐩𝐝𝐟  .𝐪𝐫  .𝐬𝐡𝐨𝐫𝐭𝐥𝐢𝐧𝐤
+│ .𝐜𝐮𝐫𝐫𝐞𝐧𝐜𝐲  .𝐜𝐚𝐥𝐜
 ╰────────────╯
 
 ╭─ 🎨 𝐄𝐏𝐇𝐎𝐓𝐎 ──╮
@@ -379,6 +390,30 @@ No delays. No excuses. We build. 👑
       const isOwner = m.key.fromMe || senderNumClean === ownerNumClean || senderAltClean === ownerNumClean || String(rawSender).includes(OWNER) || from.includes(OWNER) || senderNumClean.endsWith(ownerNumClean.slice(-9)) || senderAltClean.endsWith(ownerNumClean.slice(-9));
       const reply = (t) => { if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m }); return sock.sendMessage(from, t, { quoted: m }); };
 
+      // ===== SUDO + PRIVATE MODE - ONLY TOUCH 2 =====
+      // Owner ALWAYS sudo, Max 5, sudo can use bot even in PRIVATE mode
+      let isSudo = isOwner;
+      try {
+        let sList = [];
+        try { sList = JSON.parse(fs.readFileSync(path.join(__dirname, 'sudo.json'), 'utf8')); } catch { sList = []; }
+        if (!Array.isArray(sList)) sList = [];
+        if (!sList.includes(OWNER)) { sList.unshift(OWNER); try { fs.writeFileSync(path.join(__dirname, 'sudo.json'), JSON.stringify(sList.slice(0,5), null, 2)); } catch {} }
+        const sNum = String(rawSender).split('@')[0].replace(/[^0-9]/g, '');
+        if (sList.includes(sNum) || sNum.endsWith(OWNER.slice(-9)) || sList.some(n => sNum.endsWith(String(n).slice(-9)))) isSudo = true;
+        // Private mode check - only Owner + Sudo can use bot
+        let md = { mode: 'public' };
+        try { md = JSON.parse(fs.readFileSync(path.join(__dirname, 'mode.json'), 'utf8')); } catch {}
+        if (md.mode === 'private' && !isOwner && !isSudo) {
+          // Allow menu/ping/owner/alive so people know bot is private, block rest
+          const low = (text || '').trim().toLowerCase();
+          if (low !== '.menu' && low !== '.ping' && low !== '.owner' && low !== '.alive' && !low.startsWith('.menu ') && !low.startsWith('.ping ')) {
+            // Don't spam - only reply once per private block? Just silently ignore to avoid spam, but tell once
+            continue;
+          }
+        }
+      } catch {}
+      // ===== END SUDO =====
+
       const antistatusCmd = commands.get('antistatus');
       if (antistatusCmd?.check && from.endsWith('@g.us') && !isOwner && !text.startsWith('.')) {
         const handled = await antistatusCmd.check({ sock, from, m, sender: senderId, isGroup: true, isOwner, body: text, reply, PREFIX: '.' }).catch(()=>false);
@@ -556,7 +591,7 @@ No delays. No excuses. We build. 👑
       }
       const plugin = commands.get(cmd);
       if (plugin) {
-        try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }
+        try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, isSudo, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }
         continue;
       }
       if (cmd === 'menu') { try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: MENU }, { quoted: m }); } catch { await reply(MENU); } continue; }

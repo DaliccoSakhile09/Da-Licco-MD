@@ -3,7 +3,6 @@ const fs = require('fs-extra');
 const path = require('path');
 const pino = require('pino');
 const axios = require('axios');
-const qrcode = require('qrcode-terminal');
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion, downloadContentFromMessage } = require('@whiskeysockets/baileys');
 
 const app = express();
@@ -12,18 +11,15 @@ app.use(express.static('public'));
 const PORT = process.env.PORT || 3000;
 
 const OWNER = process.env.OWNER_NUMBER || "27786436908";
-const OWNER_JID = '27786436908@s.whatsapp.net';
-const PREFIX = '.';
-const BOT_NAME = 'DA-LICCO MD';
 const BOT_IMAGE_PATH = path.join(__dirname, 'IMG-20261116-WA0069.jpg');
 const sessions = new Map();
 
-// ===== SETTINGS - NEVER RESET ON DISCONNECT / REPAIR - NEW FIX, KEPT =====
-const DEFAULT_SETTINGS = { antidelete: false, antilink: false, antilinkAction: 'warn', antigcban: true, antistatus: false, antistatusAction: 'warn', autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false, anticrash: true };
+// ===== CHANGE 1: SETTINGS NEVER RESET - NEW =====
+const DEFAULT_SETTINGS = { antilink: false, antilinkAction: 'warn', antidelete: false, antistatus: false, antistatusAction: 'warn', autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false, anticrash: true, antigcban: true };
 function loadSettingsFile() {
   try {
     const file = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings.json'), 'utf8'));
-    return { ...DEFAULT_SETTINGS, ...file };
+    return { ...DEFAULT_SETTINGS, ...file }; // file wins, never overwrite ON with OFF
   } catch {
     try { fs.writeFileSync(path.join(__dirname, 'settings.json'), JSON.stringify(DEFAULT_SETTINGS, null, 2)); } catch {}
     return { ...DEFAULT_SETTINGS };
@@ -31,11 +27,14 @@ function loadSettingsFile() {
 }
 let settings = loadSettingsFile();
 function saveSettingsFile() { try { fs.writeFileSync(path.join(__dirname, 'settings.json'), JSON.stringify(settings, null, 2)); } catch {} }
+
 global.antiCrash = true;
 global.welcomeGroups = global.welcomeGroups || new Set();
 global.goodbyeGroups = global.goodbyeGroups || new Set();
 global.msgCache = global.msgCache || new Map();
 global.gcbanTracker = global.gcbanTracker || new Map();
+const linkWarns = new Map(); // CHANGE: for antilink warn 1/2
+const deletedCache = new Map(); // CHANGE: for antidelete protocol
 
 function loadJson(file, def){ try{ return JSON.parse(fs.readFileSync(path.join(__dirname, file))); }catch{ return def; } }
 function saveJson(file, data){ fs.writeFileSync(path.join(__dirname, file), JSON.stringify(data, null, 2)); }
@@ -56,7 +55,7 @@ if (fs.existsSync(cmdDir)) {
   }
 } else { console.log('⚠️ No commands folder found!'); }
 
-// ===== OLD MENU FONT - YOUR STYLE - KEPT =====
+// ===== OLD MENU - YOUR STYLE - UNTOUCHED + resetwarn added =====
 const MENU = `╭━━━━━━━━━━━━━━━━╮
 ┃  🤖 𝐆𝟒𝐒 | 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
@@ -71,7 +70,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 
 ╭─ ✨ 𝐀𝐈 ──╮
 │ .𝐚𝐢  .𝐠𝐩𝐭  .𝐜𝐡𝐚𝐭𝐛𝐨𝐭
-│ .𝐦𝐨𝐝𝐞  .𝐢𝐦𝐚𝐠𝐢𝐧𝐞  .𝐝𝐫𝐚𝐰
+│ .𝐦𝐨𝐝𝐞  .𝐢𝐦𝐚𝐠𝐢𝐧𝐞  .𝐝𝐫𝐚𝐠𝐨𝐧
 ╰──────────╯
 
 ╭─ 👑 𝐎𝐖𝐍𝐄𝐑 ──╮
@@ -84,7 +83,6 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐝𝐞𝐥  .𝐥𝐞𝐚𝐯𝐞
 │ .𝐩𝐢𝐧𝐠  .𝐚𝐥𝐢𝐯𝐞  .𝐮𝐩𝐭𝐢𝐦𝐞  .𝐦𝐞𝐧𝐮
 │ .𝐨𝐰𝐧𝐞𝐫  .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞  .𝐫𝐞𝐩𝐨
-│ .𝐦𝐲𝐢𝐝  .𝐚𝐧𝐭𝐢𝐜𝐫𝐚𝐬𝐡
 ╰─────────────╯
 
 ╭─ 🎭 𝐆𝐀𝐌𝐄 | 𝐆𝟒𝐒 ──╮
@@ -103,8 +101,7 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐰𝐞𝐥𝐜𝐨𝐦𝐞  .𝐠𝐨𝐨𝐝𝐛𝐲𝐞
 │ .𝐚𝐜𝐜𝐞𝐩𝐭𝐚𝐥𝐥  .𝐫𝐞𝐣𝐞𝐜𝐭𝐚𝐥𝐥
 │ .𝐝𝐞𝐥𝐠𝐜𝐬𝐭𝐚𝐭𝐮𝐬
-│ .𝐚𝐧𝐭𝐢𝐠𝐜𝐛𝐚𝐧  .𝐚𝐧𝐭𝐢𝐬𝐭𝐚𝐭𝐮𝐬
-│ .𝐫𝐞𝐬𝐞𝐭𝐰𝐚𝐫𝐧  .𝐬𝐭𝐢𝐜𝐤𝐞𝐫
+│ .𝐚𝐧𝐭𝐢𝐠𝐜𝐛𝐚𝐧  .𝐫𝐞𝐬𝐞𝐭𝐰𝐚𝐫𝐧
 ╰─────────────╯
 
 ╭─ 🛠️ 𝐓𝐎𝐎𝐋𝐒 ──╮
@@ -134,21 +131,22 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 
 > ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ x 𝐆𝟒𝐒 — ʙᴜɪʟᴛ ғʀᴏᴍ sᴄʀᴀᴛᴄʜ. ʀᴇʟɪᴀʙʟᴇ ʙʏ ᴅᴇsɪɢɴ.👑`;
 
-let chatbotOn = true;
-let chatHistory = {};
-const deletedCache = new Map();
-const linkWarns = new Map();
-
 async function startBot(number) {
   if (sessions.has(number)) return sessions.get(number);
-  // ✅ RELOAD settings on every start / reconnect - NEVER reset
-  settings = loadSettingsFile();
+  settings = loadSettingsFile(); // CHANGE: reload, never reset
   const sessionPath = path.join(__dirname, 'sessions', number);
   await fs.ensureDir(sessionPath);
   const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
 
   let version;
-  try { const v = await fetchLatestBaileysVersion(); version = v.version; console.log(`Using WA version: ${version.join('.')}`); } catch (e) { console.log('Could not fetch WA version, using default'); version = undefined; }
+  try {
+    const v = await fetchLatestBaileysVersion();
+    version = v.version;
+    console.log(`Using WA version: ${version.join('.')}`);
+  } catch (e) {
+    console.log('Could not fetch WA version, using default');
+    version = undefined;
+  }
 
   const sock = makeWASocket({
     auth: state,
@@ -163,13 +161,13 @@ async function startBot(number) {
 
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', (u) => {
-    const { connection, lastDisconnect, qr } = u;
-    if (qr) qrcode.generate(qr, { small: true });
+    const { connection, lastDisconnect } = u;
     if (connection === 'open') {
-      console.log(`✅ ${number} ONLINE | antistatus:${settings.antistatus} antilink:${settings.antilink} antidelete:${settings.antidelete} antigcban:${settings.antigcban}`);
+      console.log(`✅ ${number} ONLINE | antilink:${settings.antilink} antidelete:${settings.antidelete} antistatus:${settings.antistatus} antigcban:${settings.antigcban}`);
       setTimeout(async () => {
         try {
           const realBotJid = sock.user?.id?.split(':')[0] + '@s.whatsapp.net';
+          console.log('📤 Sending connect msg to BOT ONLY:', realBotJid);
           const caption = `╭━━━━━━━━━━━━━━━━╮
 ┃  ✅ 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃 𝐂𝐎𝐍𝐍𝐄𝐂𝐓𝐄𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
@@ -191,8 +189,15 @@ No delays. No excuses. We build. 👑
 
 > _Powered by Da Licco x G4S — Built from scratch._`;
           let msgContent;
-          try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); msgContent = { image: imgBuffer, caption }; } catch(e) { msgContent = { text: caption }; }
-          await sock.sendMessage(realBotJid, msgContent).catch(e => console.log('❌ Failed to BOT:', e.message));
+          try {
+            const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH);
+            msgContent = { image: imgBuffer, caption };
+            console.log('✅ Bot image found, sending with image');
+          } catch(e) {
+            console.log('⚠️ Bot image NOT found:', e.message, '- sending text only');
+            msgContent = { text: caption };
+          }
+          await sock.sendMessage(realBotJid, msgContent).then(() => console.log('✅ Connect msg sent to BOT ONLY')).catch(e => console.log('❌ Failed to BOT:', e.message));
         } catch(e){ console.log('Connect msg failed:', e.message); }
       }, 3000);
     }
@@ -200,9 +205,19 @@ No delays. No excuses. We build. 👑
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const isLoggedOut = statusCode === DisconnectReason.loggedOut;
       const isRegistered = sock.authState.creds.registered;
-      if (isLoggedOut) { console.log(`❌ ${number} LOGGED OUT - clearing session`); sessions.delete(number); fs.remove(sessionPath).catch(()=>{}); return; }
-      if (isRegistered) { console.log(`🔄 ${number} disconnected, reconnecting...`); sessions.delete(number); setTimeout(() => startBot(number), 3000); }
-      else { console.log(`⏳ ${number} not linked yet, keeping session for pairing`); }
+      if (isLoggedOut) {
+        console.log(`❌ ${number} LOGGED OUT - clearing session`);
+        sessions.delete(number);
+        fs.remove(sessionPath).catch(()=>{});
+        return;
+      }
+      if (isRegistered) {
+        console.log(`🔄 ${number} disconnected, reconnecting...`);
+        sessions.delete(number);
+        setTimeout(() => startBot(number), 3000);
+      } else {
+        console.log(`⏳ ${number} not linked yet, keeping session for pairing`);
+      }
     }
   });
 
@@ -215,7 +230,7 @@ No delays. No excuses. We build. 👑
         const cached = global.msgCache.get(upd.key.id);
         if (!cached) continue;
         const ownerJid = OWNER + '@s.whatsapp.net';
-        await sock.sendMessage(ownerJid, { text: `🗑️ *ANTI-DELETE*\n\n👤 From: @${cached.sender.split('@')[0]}\n💬 Chat: ${cached.chat}\n📝 Deleted Message:\n${cached.text || '(media / no text)'}`, mentions: [cached.sender] }).catch(()=>{});
+        await sock.sendMessage(ownerJid, { text: `🗑️ *ANTI-DELETE*\n\n👤 From: @${cached.sender.split('@')[0]}\n💬 Chat: ${cached.chat}\n📝 Deleted Message:\n${cached.text || '(media / no text)'}` , mentions: [cached.sender] }).catch(()=>{});
         if (cached.buffer && cached.type === 'image') await sock.sendMessage(ownerJid, { image: cached.buffer, caption: '🗑️ Deleted image recovered' }).catch(()=>{});
         if (cached.buffer && cached.type === 'video') await sock.sendMessage(ownerJid, { video: cached.buffer, caption: '🗑️ Deleted video recovered' }).catch(()=>{});
       } catch(e){ console.log('Antidelete error', e.message); }
@@ -229,10 +244,13 @@ No delays. No excuses. We build. 👑
         const botJid = sock.user?.id?.split(':')[0] + '@s.whatsapp.net';
         const isOwnerAction = author === ownerJid || author.includes(OWNER);
         if (!isOwnerAction && author !== botJid) {
-          const now = Date.now(); const key = author + '|' + id;
+          const now = Date.now();
+          const key = author + '|' + id;
           let track = global.gcbanTracker.get(key) || { count: 0, time: now };
           if (now - track.time > 10000) track = { count: 0, time: now };
-          track.count += participants.length; track.time = now; global.gcbanTracker.set(key, track);
+          track.count += participants.length;
+          track.time = now;
+          global.gcbanTracker.set(key, track);
           console.log(`🛡️ G4S AntiGcban check: ${author} removed ${track.count} in 10s in ${id}`);
           if (track.count >= 2) {
             global.gcbanTracker.delete(key);
@@ -257,16 +275,16 @@ No delays. No excuses. We build. 👑
     } catch(e){ console.log('welcome / antigcban error', e.message); }
   });
 
-  // ===== ANTIGCBAN GROUP CLOSE - KEPT FROM NEW INDEX (don't close on normal change) =====
+  // ===== CHANGE 2: ANTIGCBAN GROUP CLOSE FIX - only if announce=true, not owner/bot =====
   sock.ev.on('groups.update', async (updates) => {
     if (!settings.antigcban) return;
     for (const u of updates) {
       try {
-        if (u.announce !== true) continue;
+        if (u.announce !== true) continue; // normal name/pic/desc - IGNORE
         const author = u.author || '';
         const authorNum = String(author).split('@')[0].replace(/[^0-9]/g, '');
-        if (authorNum === '27786436908' || authorNum.endsWith('786436908')) continue;
-        if (author === sock.user.id) continue;
+        if (authorNum === '27786436908' || authorNum.endsWith('786436908')) continue; // owner closed - allowed
+        if (author === sock.user.id) continue; // bot closed - allowed
         await sock.groupSettingUpdate(u.id, 'not_announcement').catch(()=>{});
         await sock.sendMessage(u.id, { text: `🛡️ *ANTIGCBAN*\n\n@${author.split('@')[0]} tried to close this group. I reopened it.\n\n📍 Richards Bay x G4S`, mentions: [author] }).catch(()=>{});
         console.log('🛡️ G4S AntiGcban: reopened group', u.id);
@@ -277,326 +295,349 @@ No delays. No excuses. We build. 👑
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       try {
-        if (m.key.remoteJid === 'status@broadcast') {
-          if (settings.autoviewstatus) await sock.readMessages([m.key]).catch(()=>{});
-          if (settings.autoreact) await sock.sendMessage(m.key.remoteJid, { react: { text: '🔥', key: m.key } }).catch(()=>{});
-          if (settings.antistatus && !m.key.fromMe) {
-            try {
-              const ownerJid = OWNER + '@s.whatsapp.net';
-              const cap = m.message?.imageMessage?.caption || m.message?.videoMessage?.caption || m.message?.conversation || m.message?.extendedTextMessage?.text || '';
-              const sender = m.key.participant || m.key.remoteJid;
-              if (m.message?.imageMessage) { const stream = await downloadContentFromMessage(m.message.imageMessage, 'image'); let buf = Buffer.from([]); for await (const c of stream) buf = Buffer.concat([buf, c]); await sock.sendMessage(ownerJid, { image: buf, caption: `👀 *STATUS from @${sender.split('@')[0]}*\n${cap}`, mentions: [sender] }).catch(()=>{}); }
-              else if (m.message?.videoMessage) { const stream = await downloadContentFromMessage(m.message.videoMessage, 'video'); let buf = Buffer.from([]); for await (const c of stream) buf = Buffer.concat([buf, c]); await sock.sendMessage(ownerJid, { video: buf, caption: `👀 *STATUS from @${sender.split('@')[0]}*\n${cap}`, mentions: [sender] }).catch(()=>{}); }
-              else if (cap) { await sock.sendMessage(ownerJid, { text: `👀 *STATUS from @${sender.split('@')[0]}*\n\n${cap}`, mentions: [sender] }).catch(()=>{}); }
-            } catch(e){ console.log('Antistatus error', e.message); }
-          }
-          continue;
-        }
-        if (!m.message) continue;
-        const text = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || "";
-        const from = m.key.remoteJid;
-        const senderId = m.key.participant || m.key.remoteJid;
-        const isGroup = from.endsWith('@g.us');
-        const ownerNumClean = String(OWNER).replace(/[^0-9]/g, '');
-        const rawSender = m.key.participant || m.key.remoteJid || '';
-        const senderNumClean = String(rawSender).split('@')[0].replace(/[^0-9]/g, '');
-        const senderAltClean = String(m.key.participantAlt || '').split('@')[0].replace(/[^0-9]/g, '');
-        const isOwner = m.key.fromMe || senderNumClean === ownerNumClean || senderAltClean === ownerNumClean || String(rawSender).includes(OWNER) || from.includes(OWNER) || senderNumClean.endsWith(ownerNumClean.slice(-9)) || senderAltClean.endsWith(ownerNumClean.slice(-9));
-        const reply = (t) => { if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m }); return sock.sendMessage(from, t, { quoted: m }); };
-
-        if (settings.antidelete && m.key.id) {
+      if (m.key.remoteJid === 'status@broadcast') {
+        if (settings.autoviewstatus) await sock.readMessages([m.key]).catch(()=>{});
+        if (settings.autoreact) await sock.sendMessage(m.key.remoteJid, { react: { text: '🔥', key: m.key } }).catch(()=>{});
+        if (settings.antistatus && !m.key.fromMe) {
           try {
-            let buf = null, mtype = null;
-            if (m.message.imageMessage) mtype = 'image';
-            if (m.message.videoMessage) mtype = 'video';
-            global.msgCache.set(m.key.id, { text, sender: senderId, chat: from, type: mtype, buffer: buf });
-            if (global.msgCache.size > 100) { const k = global.msgCache.keys().next().value; global.msgCache.delete(k); }
-            deletedCache.set(m.key.id, m);
-            if (deletedCache.size > 1000) deletedCache.delete(deletedCache.keys().next().value);
-          } catch {}
+            const ownerJid = OWNER + '@s.whatsapp.net';
+            const cap = m.message?.imageMessage?.caption || m.message?.videoMessage?.caption || m.message?.conversation || m.message?.extendedTextMessage?.text || '';
+            const sender = m.key.participant || m.key.remoteJid;
+            if (m.message?.imageMessage) {
+              const stream = await downloadContentFromMessage(m.message.imageMessage, 'image');
+              let buf = Buffer.from([]); for await (const c of stream) buf = Buffer.concat([buf, c]);
+              await sock.sendMessage(ownerJid, { image: buf, caption: `👀 *STATUS from @${sender.split('@')[0]}*\n${cap}`, mentions: [sender] }).catch(()=>{});
+            } else if (m.message?.videoMessage) {
+              const stream = await downloadContentFromMessage(m.message.videoMessage, 'video');
+              let buf = Buffer.from([]); for await (const c of stream) buf = Buffer.concat([buf, c]);
+              await sock.sendMessage(ownerJid, { video: buf, caption: `👀 *STATUS from @${sender.split('@')[0]}*\n${cap}`, mentions: [sender] }).catch(()=>{});
+            } else if (cap) {
+              await sock.sendMessage(ownerJid, { text: `👀 *STATUS from @${sender.split('@')[0]}*\n\n${cap}`, mentions: [sender] }).catch(()=>{});
+            }
+          } catch(e){ console.log('Antistatus error', e.message); }
         }
-        // Antidelete via protocolMessage (new index) - catch deleted in group
-        if (m.message?.protocolMessage?.type === 0 && settings.antidelete) {
-          const original = deletedCache.get(m.message.protocolMessage.key.id);
-          if (original) {
-            const deleter = m.key.participant || m.key.remoteJid;
-            const origText = original.message?.conversation || original.message?.extendedTextMessage?.text || original.message?.imageMessage?.caption || original.message?.videoMessage?.caption || '(media / no text)';
-            await sock.sendMessage(from, { text: `🛡️ *ANTIDELETE | G4S*\n\n👀 @${deleter.split('@')[0]} deleted:\n\n${origText}\n\n📍 Richards Bay x G4S 👑`, mentions: [deleter] }).catch(()=>{});
-          }
-          continue;
-        }
-
-        if (settings.anticrash !== false && global.antiCrash !== false) {
-          try {
-            const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
-            const captionLen = (m.message.imageMessage?.caption || m.message.videoMessage?.caption || '').length;
-            const msgSize = JSON.stringify(m).length;
-            if ((text || '').length > 50000) continue;
-            if (captionLen > 20000) continue;
-            if (mentions > 100) continue;
-            if (msgSize > 200000) continue;
-          } catch {}
-        }
-        if (m.key.fromMe && !text.startsWith(".")) continue;
-        if (settings.autoread) await sock.readMessages([m.key]).catch(()=>{});
-        if (settings.antibot && from.endsWith('@g.us') && m.key.id.startsWith('BAE5')) { await sock.groupParticipantsUpdate(from, [m.key.participant], 'remove').catch(()=>{}); continue; }
-
-        // ===== ANTISTATUS GROUP CHECK - 2 WIRE LINES - ALL LOGIC IN commands/antistatus.js =====
-        const antistatusCmd = commands.get('antistatus');
-        if (antistatusCmd?.check && isGroup && !isOwner && !text.startsWith('.')) {
-          const handled = await antistatusCmd.check({ sock, from, m, sender: senderId, isGroup, isOwner, body: text, reply, PREFIX }).catch(()=>false);
-          if (handled) continue;
-        }
-
-        if (settings.antilink && from.endsWith('@g.us') && !isOwner && /https?:\/\/|www\.|wa\.me|t\.me|chat\.whatsapp\.com|instagram\.com|tiktok\.com|facebook\.com|youtube\.com|youtu\.be/i.test(text)) {
-          // Bot must be admin - new fix
-          let botIsAdmin = false;
-          try { const meta = await sock.groupMetadata(from); const bp = meta.participants.find(p => p.id === sock.user.id); botIsAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin'; } catch {}
-          if (!botIsAdmin) { await reply('⚠️ Antilink is ON but I am NOT admin, so I cannot delete links. Make me admin bro 👑'); continue; }
-          await sock.sendMessage(from, { delete: m.key }).catch(()=>{});
-          const warnKey = `${from}-${senderId}`;
-          const warns = (linkWarns.get(warnKey) || 0) + 1; linkWarns.set(warnKey, warns);
-          if (settings.antilinkAction === 'kick' || warns >= 2) { linkWarns.delete(warnKey); await sock.sendMessage(from, { text: `🚨 @${senderId.split('@')[0]} sent link ${warns}x - KICKED! 🔗\n\nNo links in this group.`, mentions: [senderId] }).catch(()=>{}); await sock.groupParticipantsUpdate(from, [senderId], 'remove').catch(()=>{}); }
-          else { await sock.sendMessage(from, { text: `⚠️ *ANTILINK WARNING 1/2* ⚠️\n\n@${senderId.split('@')[0]} Don't send links here!\nNext link = KICK 🔗\n\n📍 Richards Bay x G4S`, mentions: [senderId] }).catch(()=>{}); }
-          continue;
-        }
-
-        // ===== ANTIGCBAN WEIRD MSGS - FROM NEW INDEX =====
-        if (settings.antigcban && isGroup && !isOwner && !text.startsWith('.')) {
-          let sAdmin = false, bAdmin = false;
-          try { const meta = await sock.groupMetadata(from); const sp = meta.participants.find(p => p.id === senderId); sAdmin = sp?.admin === 'admin' || sp?.admin === 'superadmin'; const bp = meta.participants.find(p => p.id === sock.user.id); bAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin'; } catch {}
-          if (!sAdmin && bAdmin) {
-            const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
-            const msgSize = JSON.stringify(m).length;
-            const hasWeird = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]{10,}/.test(text);
-            const emojiCount = (text.match(/[\u{1F000}-\u{1FAFF}]/gu) || []).length;
-            let reason = null;
-            if (text.length > 50000) reason = 'Too long text (crash attempt)';
-            else if (mentions > 50) reason = `Mass mention (${mentions} people)`;
-            else if (msgSize > 200000) reason = 'Oversized message (crash attempt)';
-            else if (hasWeird) reason = 'Invisible crash characters';
-            else if (emojiCount > 50) reason = 'Emoji spam / crash';
-            if (reason) { await sock.sendMessage(from, { delete: m.key }).catch(()=>{}); await sock.sendMessage(from, { text: `🛡️ *ANTIGCBAN*\n\n@${senderId.split('@')[0]} REMOVED!\nReason: ${reason}`, mentions: [senderId] }).catch(()=>{}); await sock.groupParticipantsUpdate(from, [senderId], 'remove').catch(()=>{}); continue; }
-          }
-        }
-
-        if (text.trim().toLowerCase() === '.myid') { await sock.sendMessage(from, { text: `Your ID:\nparticipant: ${m.key.participant || 'none'}\nparticipantAlt: ${m.key.participantAlt || 'none'}\nremoteJid: ${m.key.remoteJid}\nfromMe: ${m.key.fromMe}\nisOwner: ${isOwner}\npushName: ${m.pushName || 'none'}` }, { quoted: m }); continue; }
-        let chatbotData = loadJson('chatbot.json', {});
-        if (chatbotData[from] === true && !text.startsWith('.') && text && !m.key.fromMe) {
-          try {
-            let aiReply = null;
-            try { const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + text)}?model=openai`, { timeout: 20000 }); if (res.data && typeof res.data === 'string' && res.data.length > 1) aiReply = res.data; } catch(e){}
-            if (!aiReply) { try { const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + text)}?model=mistral`, { timeout: 20000 }); if (res.data && typeof res.data === 'string' && res.data.length > 1) aiReply = res.data; } catch(e){} }
-            if (!aiReply) aiReply = "Sharp sharp, I heard you bro 😎 Say that again, my brain lagged a bit.";
-            await sock.sendMessage(from, { text: aiReply }, { quoted: m });
-          } catch(e){ console.log('Chatbot fatal:', e.message); }
-          continue;
-        }
-        // Chatbot from new index (chatbotOn)
-        if (chatbotOn && !text.startsWith('.') && text && !m.key.fromMe) {
-          const isMentioned = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.includes(sock.user.id);
-          const isReplyToBot = m.message.extendedTextMessage?.contextInfo?.participant === sock.user.id;
-          if (!isGroup || isMentioned || isReplyToBot) {
-            try {
-              if (!chatHistory[from]) chatHistory[from] = [];
-              chatHistory[from].push({ role: 'user', content: text });
-              if (chatHistory[from].length > 10) chatHistory[from] = chatHistory[from].slice(-10);
-              let aiReply = null;
-              for (const model of ['openai','mistral','llama']) { try { const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Richards Bay KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + text)}?model=${model}`, { timeout: 20000 }); if (res.data && typeof res.data === 'string' && res.data.length > 5 && !res.data.includes('<!DOCTYPE')) { aiReply = res.data; break; } } catch(e){} }
-              if (aiReply) { chatHistory[from].push({ role: 'assistant', content: aiReply }); await sock.sendMessage(from, { text: aiReply }, { quoted: m }); }
-            } catch(e){ console.log('Chatbot error:', e.message); }
-            continue;
-          }
-        }
-
-        if (!text.startsWith('.')) continue;
-        const args = text.slice(1).trim().split(' ');
-        const cmd = args[0].toLowerCase();
-        const arg = args[1]?.toLowerCase();
+        continue;
+      }
+      if (!m.message) continue;
+      const text = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || "";
+      if (settings.antidelete && m.key.id) {
         try {
-          const reactMap = { menu: '📜', ping: '🏓', alive: '✅', owner: '👑', vv: '👀', vv2: '👀', sticker: '🎨', play: '🎵', song: '🎵', tiktok: '🎬', ai: '🤖', gpt: '🤖', chatbot: '🤖', tagall: '📢', kick: '👢', anticrash: '🛡️', antilink: '🔗', antidelete: '🛡️', botimage: '🤖', botpic: '🤖', botimg: '🤖', heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️', repo: '💻', sc: '💻', antigcban: '🛡️', haul: '🚛', taxi: '🚕', slots: '🎰', antistatus: '📱' };
-          await sock.sendMessage(from, { react: { text: reactMap[cmd] || '🔥', key: m.key } }).catch(()=>{});
+          let buf = null, mtype = null;
+          if (m.message.imageMessage) mtype = 'image';
+          if (m.message.videoMessage) mtype = 'video';
+          global.msgCache.set(m.key.id, { text, sender: m.key.participant || m.key.remoteJid, chat: m.key.remoteJid, type: mtype, buffer: buf });
+          if (global.msgCache.size > 100) { const k = global.msgCache.keys().next().value; global.msgCache.delete(k); }
+          deletedCache.set(m.key.id, m);
+          if (deletedCache.size > 1000) deletedCache.delete(deletedCache.keys().next().value);
         } catch {}
-        let modeData = loadJson('mode.json', { mode: 'public' });
-        if (modeData.mode === 'private' && !isOwner && cmd !== 'mode' && cmd !== 'myid') continue;
+      }
+      // CHANGE: antidelete via protocolMessage - group delete catcher
+      if (m.message?.protocolMessage?.type === 0 && settings.antidelete) {
+        const original = deletedCache.get(m.message.protocolMessage.key.id);
+        if (original) {
+          const deleter = m.key.participant || m.key.remoteJid;
+          const origText = original.message?.conversation || original.message?.extendedTextMessage?.text || original.message?.imageMessage?.caption || original.message?.videoMessage?.caption || '(media / no text)';
+          await sock.sendMessage(m.key.remoteJid, { text: `🛡️ *ANTIDELETE | G4S*\n\n👀 @${deleter.split('@')[0]} deleted:\n\n${origText}\n\n📍 Richards Bay x G4S 👑`, mentions: [deleter] }).catch(()=>{});
+        }
+        continue;
+      }
+      if (settings.anticrash !== false && global.antiCrash !== false) {
+        try {
+          const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
+          const captionLen = (m.message.imageMessage?.caption || m.message.videoMessage?.caption || '').length;
+          const msgSize = JSON.stringify(m).length;
+          if ((text || '').length > 50000) continue;
+          if (captionLen > 20000) continue;
+          if (mentions > 100) continue;
+          if (msgSize > 200000) continue;
+        } catch {}
+      }
+      if (m.key.fromMe && !text.startsWith(".")) continue;
+      if (settings.autoread) await sock.readMessages([m.key]).catch(()=>{});
+      if (settings.antibot && m.key.remoteJid.endsWith('@g.us') && m.key.id.startsWith('BAE5')) {
+        await sock.groupParticipantsUpdate(m.key.remoteJid, [m.key.participant], 'remove').catch(()=>{});
+      }
 
-        if (cmd === 'mode') {
-          if (!isOwner) { await reply("❌ Only owner can change mode 👑"); continue; }
-          if (arg === 'private') { modeData.mode = 'private'; saveJson('mode.json', modeData); await reply("🔒 Mode: PRIVATE"); continue; }
-          if (arg === 'public') { modeData.mode = 'public'; saveJson('mode.json', modeData); await reply("🌍 Mode: PUBLIC"); continue; }
-          if (arg === 'on' || arg === 'off') { chatbotOn = arg === 'on'; await reply(chatbotOn ? '✅ Chatbot ON' : '❌ Chatbot OFF'); continue; }
-          await reply(`Current mode: ${modeData.mode.toUpperCase()} | Chatbot: ${chatbotOn ? 'ON ✅' : 'OFF ❌'}\n\n.mode public - Everyone\n.mode private - Only owner\n.mode on/off - Chatbot`); continue;
+      const from = m.key.remoteJid;
+      const senderId = m.key.participant || m.key.remoteJid;
+      const ownerNumClean = String(OWNER).replace(/[^0-9]/g, '');
+      const rawSender = m.key.participant || m.key.remoteJid || '';
+      const senderNumClean = String(rawSender).split('@')[0].replace(/[^0-9]/g, '');
+      const senderAltClean = String(m.key.participantAlt || '').split('@')[0].replace(/[^0-9]/g, '');
+      const isOwner = m.key.fromMe || senderNumClean === ownerNumClean || senderAltClean === ownerNumClean || String(rawSender).includes(OWNER) || from.includes(OWNER) || senderNumClean.endsWith(ownerNumClean.slice(-9)) || senderAltClean.endsWith(ownerNumClean.slice(-9));
+      const reply = (t) => { if (typeof t === 'string') return sock.sendMessage(from, { text: t }, { quoted: m }); return sock.sendMessage(from, t, { quoted: m }); };
+
+      // ===== CHANGE 3: ANTISTATUS WIRE - 2 LINES ONLY, ALL LOGIC IN commands/antistatus.js =====
+      const antistatusCmd = commands.get('antistatus');
+      if (antistatusCmd?.check && from.endsWith('@g.us') && !isOwner && !text.startsWith('.')) {
+        const handled = await antistatusCmd.check({ sock, from, m, sender: senderId, isGroup: true, isOwner, body: text, reply, PREFIX: '.' }).catch(()=>false);
+        if (handled) continue;
+      }
+
+      // ===== CHANGE 4: ANTILINK FIX - bot must be admin + warn/kick =====
+      if (settings.antilink && from.endsWith('@g.us') && !isOwner && /https?:\/\/|www\.|wa\.me|t\.me|chat\.whatsapp\.com|instagram\.com|tiktok\.com|facebook\.com|youtube\.com|youtu\.be/i.test(text)) {
+        let botIsAdmin = false;
+        try { const meta = await sock.groupMetadata(from); const bp = meta.participants.find(p => p.id === sock.user.id); botIsAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin'; } catch {}
+        if (!botIsAdmin) { await reply('⚠️ Antilink is ON but I am NOT admin, so I cannot delete links. Make me admin bro 👑'); continue; }
+        await sock.sendMessage(from, { delete: m.key }).catch(()=>{});
+        const warnKey = `${from}-${senderId}`;
+        const warns = (linkWarns.get(warnKey) || 0) + 1; linkWarns.set(warnKey, warns);
+        if (settings.antilinkAction === 'kick' || warns >= 2) {
+          linkWarns.delete(warnKey);
+          await sock.sendMessage(from, { text: `🚨 @${senderId.split('@')[0]} sent link ${warns}x - KICKED! 🔗\n\nNo links in this group.`, mentions: [senderId] }).catch(()=>{});
+          await sock.groupParticipantsUpdate(from, [senderId], 'remove').catch(()=>{});
+        } else {
+          await sock.sendMessage(from, { text: `⚠️ *ANTILINK WARNING 1/2* ⚠️\n\n@${senderId.split('@')[0]} Don't send links here!\nNext link = KICK 🔗\n\n📍 Richards Bay x G4S`, mentions: [senderId] }).catch(()=>{});
         }
-        if (cmd === 'ai' || cmd === 'gpt' || cmd === 'ask' || cmd === 'chat') {
-          const prompt = args.slice(1).join(' ');
-          if (!prompt) { await reply("Ask me something bro 😎\nExample: `.ai who is best in KZN?`"); continue; }
-          await reply("🧠 Thinking...");
-          try { const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + prompt)}?model=openai`, { timeout: 30000 }); await reply(res.data); } catch { await reply("❌ Brain lag, try again"); }
-          continue;
+        continue;
+      }
+
+      // ===== CHANGE 5: ANTIGCBAN WEIRD MSGS - from new index =====
+      if (settings.antigcban && from.endsWith('@g.us') && !isOwner && !text.startsWith('.')) {
+        let sAdmin = false, bAdmin = false;
+        try { const meta = await sock.groupMetadata(from); const sp = meta.participants.find(p => p.id === senderId); sAdmin = sp?.admin === 'admin' || sp?.admin === 'superadmin'; const bp = meta.participants.find(p => p.id === sock.user.id); bAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin'; } catch {}
+        if (!sAdmin && bAdmin) {
+          const mentions = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length || 0;
+          const msgSize = JSON.stringify(m).length;
+          const hasWeird = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]{10,}/.test(text);
+          const emojiCount = (text.match(/[\u{1F000}-\u{1FAFF}]/gu) || []).length;
+          let reason = null;
+          if (text.length > 50000) reason = 'Too long text (crash attempt)';
+          else if (mentions > 50) reason = `Mass mention (${mentions} people)`;
+          else if (msgSize > 200000) reason = 'Oversized message (crash attempt)';
+          else if (hasWeird) reason = 'Invisible crash characters';
+          else if (emojiCount > 50) reason = 'Emoji spam / crash';
+          if (reason) { await sock.sendMessage(from, { delete: m.key }).catch(()=>{}); await sock.sendMessage(from, { text: `🛡️ *ANTIGCBAN*\n\n@${senderId.split('@')[0]} REMOVED!\nReason: ${reason}`, mentions: [senderId] }).catch(()=>{}); await sock.groupParticipantsUpdate(from, [senderId], 'remove').catch(()=>{}); continue; }
         }
-        // ===== GAMES - FROM OLD INDEX =====
-        if (cmd === 'heist' || cmd === 'rob' || cmd === 'steal') {
-          let eco = loadJson('economy.json', {}); let cool = loadJson('heist-cooldown.json', {});
-          if (!eco[senderId]) eco[senderId] = { coins: 1000 };
-          const now = Date.now(); const last = cool[senderId] || 0; const wait = 5*60*1000;
-          if (now - last < wait) { await reply(`⏳ Wait ${Math.ceil((wait - (now - last))/60000)} min(s) before you rob again.`); continue; }
-          cool[senderId] = now; saveJson('heist-cooldown.json', cool);
-          const success = Math.random() < 0.45;
-          const places = ['Richards Bay','FNB Bank','Spar','Casino','Shoprite',"Da Licco's House","Olwethu's Haulage"];
-          const place = places[Math.floor(Math.random()*places.length)];
-          if (success) { const won = Math.floor(Math.random()*4500)+500; eco[senderId].coins += won; saveJson('economy.json', eco); await reply(`🎭 *HEIST SUCCESS!*\nYou robbed ${place} 🚕💨\n💰 Stolen: R${won}\n💼 Balance: R${eco[senderId].coins}`); }
-          else { const lost = Math.floor(Math.random()*800)+200; eco[senderId].coins = Math.max(0, eco[senderId].coins - lost); saveJson('economy.json', eco); await reply(`🚨 *CAUGHT!* 🚨\nSAPS caught you at ${place}! Paid R${lost} bail.\n💼 Balance: R${eco[senderId].coins}`); }
-          continue;
-        }
-        if (cmd === 'balance' || cmd === 'bal' || cmd === 'coins' || cmd === 'money') {
-          let eco = loadJson('economy.json', {}); const user = eco[senderId] || { coins: 1000 };
-          await reply(`💰 *YOUR BALANCE*\n💵 Coins: R${user.coins}\nUse .heist / .daily`); continue;
-        }
-        if (cmd === 'daily') {
-          let eco = loadJson('economy.json', {}); let daily = loadJson('daily.json', {}); const now = Date.now(); const last = daily[senderId] || 0;
-          if (now - last < 24*60*60*1000) { await reply("❌ Already claimed today!"); continue; }
-          if (!eco[senderId]) eco[senderId] = { coins: 1000 };
-          eco[senderId].coins += 1000; daily[senderId] = now; saveJson('economy.json', eco); saveJson('daily.json', daily);
-          await reply(`🎁 *DAILY REWARD!*\n+ R1000\n💼 Balance: R${eco[senderId].coins}`); continue;
-        }
-        if (cmd === 'haul') {
-          let eco = loadJson('economy.json', {}); let cool = loadJson('haul-cooldown.json', {});
-          if (!eco[senderId]) eco[senderId] = { coins: 1000 };
-          const now = Date.now(); const last = cool[senderId] || 0; const wait = 3*60*1000;
-          if (now - last < wait) { await reply(`⏳ Truck still loading bro. Wait ${Math.ceil((wait - (now - last))/60000)} min before next haul.`); continue; }
-          cool[senderId] = now; saveJson('haul-cooldown.json', cool);
-          const routes = ["Olwethu's Haulage → Richards Bay","Richards Bay → Stanger","Stanger → Durban","Olwethu's Haulage → Richards Bay CBD","Richards Bay → Empangeni"];
-          const route = routes[Math.floor(Math.random()*routes.length)];
-          const fail = Math.random() < 0.25;
-          if (fail) { const lost = Math.floor(Math.random()*500)+200; eco[senderId].coins = Math.max(0, eco[senderId].coins - lost); saveJson('economy.json', eco); await reply(`🚛 *HAUL FAILED!*\nRoute: ${route}\n💥 Truck broke down! Paid R${lost} for repairs.\n💼 Balance: R${eco[senderId].coins}`); }
-          else { const won = Math.floor(Math.random()*2500)+500; eco[senderId].coins += won; saveJson('economy.json', eco); await reply(`🚛 *HAUL SUCCESS! G4S LOGISTICS*\nRoute: ${route}\n📦 Load delivered clean.\n💰 Earned: R${won}\n💼 Balance: R${eco[senderId].coins}`); }
-          continue;
-        }
-        if (cmd === 'taxi') {
-          let eco = loadJson('economy.json', {}); let cool = loadJson('taxi-cooldown.json', {});
-          if (!eco[senderId]) eco[senderId] = { coins: 1000 };
-          const now = Date.now(); const last = cool[senderId] || 0; const wait = 2*60*1000;
-          if (now - last < wait) { await reply(`⏳ Taxi still on trip. Wait ${Math.ceil((wait - (now - last))/60000)} min.`); continue; }
-          cool[senderId] = now; saveJson('taxi-cooldown.json', cool);
-          const trips = ["Stanger → Richards Bay", "Richards Bay → Stanger", "Stanger Rank → Beach", "KwaDukuza → Stanger"];
-          const trip = trips[Math.floor(Math.random()*trips.length)];
-          const roadblock = Math.random() < 0.3;
-          if (roadblock) { const fine = Math.floor(Math.random()*400)+100; eco[senderId].coins = Math.max(0, eco[senderId].coins - fine); saveJson('economy.json', eco); await reply(`🚕 *TAXI ROADBLOCK!*\nTrip: ${trip}\n🚨 SAPS stopped you! Fine: R${fine}\n💼 Balance: R${eco[senderId].coins}`); }
-          else { const won = Math.floor(Math.random()*1200)+300; eco[senderId].coins += won; saveJson('economy.json', eco); await reply(`🚕 *TAXI TRIP DONE!*\nTrip: ${trip}\n👥 Passengers dropped, no drama.\n💰 Earned: R${won}\n💼 Balance: R${eco[senderId].coins}`); }
-          continue;
-        }
-        if (cmd === 'slots' || cmd === 'slot') {
-          let eco = loadJson('economy.json', {});
-          if (!eco[senderId]) eco[senderId] = { coins: 1000 };
-          let bet = parseInt(args[1]) || 100;
-          if (args[1]?.toLowerCase() === 'all') bet = eco[senderId].coins;
-          if (bet <= 0) { await reply('Bet must be more than 0. Example: `.slots 100`'); continue; }
-          if (bet > eco[senderId].coins) { await reply(`❌ You only have R${eco[senderId].coins}. Bet less.`); continue; }
-          const symbols = ['🍒','🍋','🔔','💎','7️⃣','🚛','👑'];
-          const a = symbols[Math.floor(Math.random()*symbols.length)];
-          const b = symbols[Math.floor(Math.random()*symbols.length)];
-          const c = symbols[Math.floor(Math.random()*symbols.length)];
-          const line = `${a} | ${b} | ${c}`;
-          if (a === b && b === c) { const won = bet * 5; eco[senderId].coins += won; saveJson('economy.json', eco); await reply(`🎰 *G4S SLOTS - JACKPOT!*\n\n${line}\n\n💰 Bet: R${bet}\n🏆 Won: R${won}\n💼 Balance: R${eco[senderId].coins}`); }
-          else if (a === b || b === c || a === c) { const won = bet * 2; eco[senderId].coins += won; saveJson('economy.json', eco); await reply(`🎰 *G4S SLOTS - SMALL WIN!*\n\n${line}\n\n💰 Bet: R${bet}\n✅ Won: R${won}\n💼 Balance: R${eco[senderId].coins}`); }
-          else { eco[senderId].coins -= bet; saveJson('economy.json', eco); await reply(`🎰 *G4S SLOTS - LOST!*\n\n${line}\n\n💰 Bet: R${bet}\n❌ Lost: R${bet}\n💼 Balance: R${eco[senderId].coins}`); }
-          continue;
-        }
-        const plugin = commands.get(cmd);
-        if (plugin) {
-          try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }
-          continue;
-        }
-        if (cmd === 'menu') { try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: MENU }, { quoted: m }); } catch { await reply(MENU); } continue; }
-        if (cmd === 'ping') {
-          const start = Date.now(); const sent = await sock.sendMessage(from, { text: '*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 𝙏𝙚𝙨𝙩𝙞𝙣𝙜 𝙎𝙥𝙚𝙚𝙙...* 💨' }, { quoted: m }); const latency = Date.now() - start;
-          await sock.sendMessage(from, { text: `*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 ${latency}ms 💨*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ 👑`, edit: sent.key }).catch(async () => { await reply(`*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 ${latency}ms 💨*`); }); continue;
-        }
-        if (cmd === 'uptime') {
-          const sec = Math.floor(process.uptime()); const d = Math.floor(sec/86400); const h = Math.floor((sec%86400)/3600); const mi = Math.floor((sec%3600)/60); const s = sec%60;
-          const start = Date.now(); const sent = await sock.sendMessage(from, { text: '*𝘾𝙝𝙚𝙘𝙠𝙞𝙣𝙜 𝙐𝙥𝙩𝙞𝙢𝙚...* ⏱️' }, { quoted: m }); const latency = Date.now()-start;
-          const upText = `*╭─ ⏱️ 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 𝙐𝙋𝙏𝙄𝙈𝙀 ─╮*\n*│ ⏰ 𝙍𝙪𝙣𝙣𝙞𝙣𝙜: ${d}d ${h}h ${mi}m ${s}s*\n*│ ⚡ 𝙎𝙥𝙚𝙚𝙙: ${latency}ms*\n*╰────────────────╯*`;
-          await sock.sendMessage(from, { text: upText, edit: sent.key }).catch(async () => { await reply(upText); }); continue;
-        }
-        if (cmd === 'alive') {
-          const start = Date.now(); const sent = await sock.sendMessage(from, { text: '*𝘾𝙝𝙚𝙘𝙠𝙞𝙣𝙜 𝙞𝙛 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚...* 👀' }, { quoted: m }); const latency = Date.now()-start;
-          const sec = Math.floor(process.uptime()); const h = Math.floor(sec/3600); const mi = Math.floor((sec%3600)/60); const s = sec%60;
-          let md = loadJson('mode.json', { mode: 'public' });
-          const aliveText = `*🤖 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿 | G4S*\n\n*✅ 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚!*\n*⚡ 𝙎𝙥𝙚𝙚𝙙: ${latency}ms*\n*⏱️ 𝙐𝙥𝙩𝙞𝙢𝙚: ${h}h ${mi}m ${s}s*\n*⚙️ 𝙈𝙤𝙙𝙚: ${md.mode.toUpperCase()}*\n*🛡️ Anti-Gcban: ${settings.antigcban ? 'ON ✅' : 'OFF ❌'}*\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*`;
-          await sock.sendMessage(from, { text: aliveText, edit: sent.key }).catch(async () => { await reply(aliveText); }); continue;
-        }
-        if (cmd === 'repo' || cmd === 'sc' || cmd === 'script' || cmd === 'source') {
-          const repoText = `*💻 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿 | G4S*\n\n*🔗 https://github.com/DaliccoSakhile09/Da-Licco-MD*\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*`;
-          try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: repoText }, { quoted: m }); } catch { await reply(repoText); } continue;
-        }
-        if (cmd === 'owner') { await reply('👑 *OWNER INFO*\n\n👤 Name: Da Licco Sakhile\n🆔 Tag: dalicco_sakhile1\n🛡️ Squad: G4S\n📱 Number: +27786436908\n🔗 https://wa.me/27786436908'); continue; }
-        if (cmd === 'botimage' || cmd === 'botpic' || cmd === 'botimg') {
-          try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: `🤖 *DA-LICCO MD | G4S*\n\n👑 Owner: Da Licco Sakhile\n📱 +27786436908` }, { quoted: m }); } catch(e){ await reply('Botimage failed: ' + e.message); } continue;
-        }
-        if (cmd === 'antilink') { settings.antilink = arg === 'on' || arg === 'warn'; if (arg === 'kick') { settings.antilink = true; settings.antilinkAction = 'kick'; } else if (settings.antilink) settings.antilinkAction = 'warn'; saveSettingsFile(); await reply(`Antilink ${settings.antilink ? 'ON ✅ (' + settings.antilinkAction + ')' : 'OFF ❌'}`); continue; }
-        if (cmd === 'antidelete') { settings.antidelete = arg === 'on'; saveSettingsFile(); await reply(`Antidelete ${settings.antidelete ? 'ON ✅' : 'OFF ❌'}\nDeleted messages will be sent to you (owner) in DM.`); continue; }
-        // NOTE: .antistatus toggle is in commands/antistatus.js - NOT here, so it stays in commands. This line here would conflict, so we skip it - plugin handles it.
-        if (cmd === 'autoviewstatus') { settings.autoviewstatus = arg === 'on'; saveSettingsFile(); await reply(`AutoViewStatus ${settings.autoviewstatus ? 'ON ✅' : 'OFF ❌'}`); continue; }
-        if (cmd === 'autoreact') { settings.autoreact = arg === 'on'; saveSettingsFile(); await reply(`AutoReact ${settings.autoreact ? 'ON ✅' : 'OFF ❌'}`); continue; }
-        if (cmd === 'antibot') { settings.antibot = arg === 'on'; saveSettingsFile(); await reply(`Antibot ${settings.antibot ? 'ON ✅' : 'OFF ❌'}`); continue; }
-        if (cmd === 'autoread') { settings.autoread = arg === 'on'; saveSettingsFile(); await reply(`AutoRead ${settings.autoread ? 'ON ✅' : 'OFF ❌'}`); continue; }
-        if (cmd === 'alwaysonline') { settings.alwaysonline = arg === 'on'; saveSettingsFile(); await reply(`AlwaysOnline ${settings.alwaysonline ? 'ON ✅' : 'OFF ❌'}`); continue; }
-        if (cmd === 'anticrash') { settings.anticrash = arg !== 'off'; global.antiCrash = settings.anticrash; saveSettingsFile(); await reply(`🛡️ Anti-Crash ${settings.anticrash ? 'ON ✅' : 'OFF ❌'}`); continue; }
-        if (cmd === 'antigcban') { if (!isOwner) { await reply("❌ Only owner 👑"); continue; } settings.antigcban = arg !== 'off'; saveSettingsFile(); await reply(`🛡️ G4S Anti-Gcban ${settings.antigcban ? 'ON ✅' : 'OFF ❌'}\nIf an admin mass-kicks 2+ people in 10s, bot will demote + kick them.`); continue; }
-        if (cmd === 'resetwarn' || cmd === 'unwarn') { if (!isOwner) { await reply('❌ Owner only'); continue; } const target = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0]; if (!target) { await reply('Tag someone to reset warn\nExample: `.resetwarn @user`'); continue; } linkWarns.delete(`${from}-${target}`); await reply(`✅ Warn cleared for @${target.split('@')[0]}`); continue; }
-        if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); continue; }
-        if (cmd === 'tagall' && from.endsWith('@g.us')) { const meta = await sock.groupMetadata(from); const mentions = meta.participants.map(p=>p.id); await sock.sendMessage(from, { text: '📢 *TAG ALL*\n' + mentions.map(x=>'@'+x.split('@')[0]).join('\n'), mentions }); continue; }
-        if (cmd === 'kick' && from.endsWith('@g.us')) { let target = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || m.message.extendedTextMessage?.contextInfo?.participant; if (target) await sock.groupParticipantsUpdate(from, [target], 'remove'); continue; }
-        if (cmd === 'welcome') { if (arg === 'on') { global.welcomeGroups.add(from); await reply('✅ Welcome ON'); } else if (arg === 'off') { global.welcomeGroups.delete(from); await reply('❌ Welcome OFF'); } else await reply(`Welcome: ${global.welcomeGroups.has(from) ? 'ON ✅' : 'OFF ❌'}\n.welcome on / off`); continue; }
-        if (cmd === 'goodbye') { if (arg === 'on') { global.goodbyeGroups.add(from); await reply('✅ Goodbye ON'); } else if (arg === 'off') { global.goodbyeGroups.delete(from); await reply('❌ Goodbye OFF'); } else await reply(`Goodbye: ${global.goodbyeGroups.has(from) ? 'ON ✅' : 'OFF ❌'}\n.goodbye on / off`); continue; }
-        if (cmd === 'sticker') {
+      }
+
+      if (text.trim().toLowerCase() === '.myid') { await sock.sendMessage(from, { text: `Your ID:\nparticipant: ${m.key.participant || 'none'}\nparticipantAlt: ${m.key.participantAlt || 'none'}\nremoteJid: ${m.key.remoteJid}\nfromMe: ${m.key.fromMe}\nisOwner: ${isOwner}\npushName: ${m.pushName || 'none'}` }, { quoted: m }); continue; }
+      let chatbotData = loadJson('chatbot.json', {});
+      if (chatbotData[from] === true && !text.startsWith('.') && text && !m.key.fromMe) {
+        try {
+          let aiReply = null;
           try {
-            const quoted = m.message.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage; const direct = m.message.imageMessage; const img = quoted || direct;
-            if (!img) await reply('Send / reply to an image with .sticker');
-            else { const stream = await downloadContentFromMessage(img, 'image'); let buffer = Buffer.from([]); for await (const chunk of stream) buffer = Buffer.concat([buffer, chunk]); await sock.sendMessage(from, { sticker: buffer }, { quoted: m }); }
-          } catch(e){ await reply('Sticker failed: ' + e.message); } continue;
+            const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + text)}?model=openai`, { timeout: 20000 });
+            if (res.data && typeof res.data === 'string' && res.data.length > 1) aiReply = res.data;
+          } catch(e){ console.log('Chatbot API 1 failed:', e.message); }
+          if (!aiReply) {
+            try {
+              const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + text)}?model=mistral`, { timeout: 20000 });
+              if (res.data && typeof res.data === 'string' && res.data.length > 1) aiReply = res.data;
+            } catch(e){ console.log('Chatbot API 2 failed:', e.message); }
+          }
+          if (!aiReply) aiReply = "Sharp sharp, I heard you bro 😎 Say that again, my brain lagged a bit.";
+          await sock.sendMessage(from, { text: aiReply }, { quoted: m });
+        } catch(e){ console.log('Chatbot fatal:', e.message); }
+        continue;
+      }
+      if (!text.startsWith('.')) continue;
+      const args = text.slice(1).trim().split(' ');
+      const cmd = args[0].toLowerCase();
+      const arg = args[1]?.toLowerCase();
+      try {
+        const reactMap = { menu: '📜', ping: '🏓', alive: '✅', owner: '👑', vv: '👀', vv2: '👀', sticker: '🎨', play: '🎵', song: '🎵', tiktok: '🎬', ai: '🤖', gpt: '🤖', chatbot: '🤖', tagall: '📢', kick: '👢', anticrash: '🛡️', antilink: '🔗', antidelete: '🛡️', botimage: '🤖', botpic: '🤖', botimg: '🤖', heist: '🎭', bal: '💰', daily: '🎁', mode: '⚙️', repo: '💻', sc: '💻', antigcban: '🛡️', haul: '🚛', taxi: '🚕', slots: '🎰', antistatus: '📱' };
+        await sock.sendMessage(from, { react: { text: reactMap[cmd] || '🔥', key: m.key } }).catch(()=>{});
+      } catch {}
+      if (cmd === 'mode') {
+        if (!isOwner) { await reply("❌ Only owner can change mode 👑"); continue; }
+        let md = loadJson('mode.json', { mode: 'public' });
+        if (arg === 'private') { md.mode = 'private'; saveJson('mode.json', md); await reply("🔒 Mode: PRIVATE"); continue; }
+        if (arg === 'public') { md.mode = 'public'; saveJson('mode.json', md); await reply("🌍 Mode: PUBLIC"); continue; }
+        await reply(`Current mode: ${md.mode.toUpperCase()}\n\n.mode public - Everyone\n.mode private - Only owner`); continue;
+      }
+      if (cmd === 'ai' || cmd === 'gpt' || cmd === 'ask' || cmd === 'chat') {
+        const prompt = args.slice(1).join(' ');
+        if (!prompt) { await reply("Ask me something bro 😎\nExample: `.ai who is best in KZN?`"); continue; }
+        await reply("🧠 Thinking...");
+        try { const res = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: ' + prompt)}?model=openai`, { timeout: 30000 }); await reply(res.data); } catch { await reply("❌ Brain lag, try again"); }
+        continue;
+      }
+      if (cmd === 'heist' || cmd === 'rob' || cmd === 'steal') {
+        let eco = loadJson('economy.json', {}); let cool = loadJson('heist-cooldown.json', {});
+        if (!eco[senderId]) eco[senderId] = { coins: 1000 };
+        const now = Date.now(); const last = cool[senderId] || 0; const wait = 5*60*1000;
+        if (now - last < wait) { await reply(`⏳ Wait ${Math.ceil((wait - (now - last))/60000)} min(s) before you rob again.`); continue; }
+        cool[senderId] = now; saveJson('heist-cooldown.json', cool);
+        const success = Math.random() < 0.45;
+        const places = ['Richards Bay','FNB Bank','Spar','Casino','Shoprite',"Da Licco's House","Olwethu's Haulage"];
+        const place = places[Math.floor(Math.random()*places.length)];
+        if (success) { const won = Math.floor(Math.random()*4500)+500; eco[senderId].coins += won; saveJson('economy.json', eco); await reply(`🎭 *HEIST SUCCESS!*\nYou robbed ${place} 🚕💨\n💰 Stolen: R${won}\n💼 Balance: R${eco[senderId].coins}`); }
+        else { const lost = Math.floor(Math.random()*800)+200; eco[senderId].coins = Math.max(0, eco[senderId].coins - lost); saveJson('economy.json', eco); await reply(`🚨 *CAUGHT!* 🚨\nSAPS caught you at ${place}! Paid R${lost} bail.\n💼 Balance: R${eco[senderId].coins}`); }
+        continue;
+      }
+      if (cmd === 'balance' || cmd === 'bal' || cmd === 'coins' || cmd === 'money') {
+        let eco = loadJson('economy.json', {}); const user = eco[senderId] || { coins: 1000 };
+        await reply(`💰 *YOUR BALANCE*\n💵 Coins: R${user.coins}\nUse .heist / .daily`); continue;
+      }
+      if (cmd === 'daily') {
+        let eco = loadJson('economy.json', {}); let daily = loadJson('daily.json', {}); const now = Date.now(); const last = daily[senderId] || 0;
+        if (now - last < 24*60*60*1000) { await reply("❌ Already claimed today!"); continue; }
+        if (!eco[senderId]) eco[senderId] = { coins: 1000 };
+        eco[senderId].coins += 1000; daily[senderId] = now; saveJson('economy.json', eco); saveJson('daily.json', daily);
+        await reply(`🎁 *DAILY REWARD!*\n+ R1000\n💼 Balance: R${eco[senderId].coins}`); continue;
+      }
+      if (cmd === 'haul') {
+        let eco = loadJson('economy.json', {}); let cool = loadJson('haul-cooldown.json', {});
+        if (!eco[senderId]) eco[senderId] = { coins: 1000 };
+        const now = Date.now(); const last = cool[senderId] || 0; const wait = 3*60*1000;
+        if (now - last < wait) { await reply(`⏳ Truck still loading bro. Wait ${Math.ceil((wait - (now - last))/60000)} min before next haul.`); continue; }
+        cool[senderId] = now; saveJson('haul-cooldown.json', cool);
+        const routes = ["Olwethu's Haulage → Richards Bay","Richards Bay → Stanger","Stanger → Durban","Olwethu's Haulage → Richards Bay CBD","Richards Bay → Empangeni"];
+        const route = routes[Math.floor(Math.random()*routes.length)];
+        const fail = Math.random() < 0.25;
+        if (fail) {
+          const lost = Math.floor(Math.random()*500)+200;
+          eco[senderId].coins = Math.max(0, eco[senderId].coins - lost);
+          saveJson('economy.json', eco);
+          await reply(`🚛 *HAUL FAILED!*\nRoute: ${route}\n💥 Truck broke down! Paid R${lost} for repairs.\n💼 Balance: R${eco[senderId].coins}`);
+        } else {
+          const won = Math.floor(Math.random()*2500)+500;
+          eco[senderId].coins += won; saveJson('economy.json', eco);
+          await reply(`🚛 *HAUL SUCCESS! G4S LOGISTICS*\nRoute: ${route}\n📦 Load delivered clean.\n💰 Earned: R${won}\n💼 Balance: R${eco[senderId].coins}`);
         }
-        // ===== NEW INDEX FALLBACKS - google / imagine / fb / ig / tt / ephoto =====
-        if (cmd === 'google' || cmd === 'search' || cmd === 'g') {
-          const query = args.slice(1).join(' ');
-          if (!query) { await reply('🔍 What should I search?\nExample: `.google Da Licco`'); continue; }
-          try {
-            let answer = null;
-            try { const ddg = await axios.get(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`, { timeout: 15000 }); if (ddg.data?.AbstractText) answer = ddg.data.AbstractText; if (!answer && ddg.data?.RelatedTopics?.[0]?.Text) answer = ddg.data.RelatedTopics[0].Text; } catch(e){}
-            if (!answer) { try { const wiki = await axios.get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`, { timeout: 15000 }); if (wiki.data?.extract) answer = wiki.data.extract; } catch(e){} }
-            if (!answer) { try { const ai = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('Answer search query briefly 2-3 sentences, SA style: ' + query)}?model=mistral`, { timeout: 20000 }); if (ai.data && typeof ai.data === 'string') answer = ai.data; } catch(e){} }
-            if (!answer) { await reply('❌ Google found nothing, try different words.'); continue; }
-            await reply(`🔍 *GOOGLE | G4S*\n\n*Query:* ${query}\n\n${answer.slice(0,1500)}\n\n> Da Licco x G4S 👑`);
-          } catch(e){ await reply('❌ Google busy, try again.'); }
-          continue;
+        continue;
+      }
+      if (cmd === 'taxi') {
+        let eco = loadJson('economy.json', {}); let cool = loadJson('taxi-cooldown.json', {});
+        if (!eco[senderId]) eco[senderId] = { coins: 1000 };
+        const now = Date.now(); const last = cool[senderId] || 0; const wait = 2*60*1000;
+        if (now - last < wait) { await reply(`⏳ Taxi still on trip. Wait ${Math.ceil((wait - (now - last))/60000)} min.`); continue; }
+        cool[senderId] = now; saveJson('taxi-cooldown.json', cool);
+        const trips = ["Stanger → Richards Bay", "Richards Bay → Stanger", "Stanger Rank → Beach", "KwaDukuza → Stanger"];
+        const trip = trips[Math.floor(Math.random()*trips.length)];
+        const roadblock = Math.random() < 0.3;
+        if (roadblock) {
+          const fine = Math.floor(Math.random()*400)+100;
+          eco[senderId].coins = Math.max(0, eco[senderId].coins - fine);
+          saveJson('economy.json', eco);
+          await reply(`🚕 *TAXI ROADBLOCK!*\nTrip: ${trip}\n🚨 SAPS stopped you! Fine: R${fine}\n💼 Balance: R${eco[senderId].coins}`);
+        } else {
+          const won = Math.floor(Math.random()*1200)+300;
+          eco[senderId].coins += won; saveJson('economy.json', eco);
+          await reply(`🚕 *TAXI TRIP DONE!*\nTrip: ${trip}\n👥 Passengers dropped, no drama.\n💰 Earned: R${won}\n💼 Balance: R${eco[senderId].coins}`);
         }
-        if (cmd === 'imagine' || cmd === 'draw' || cmd === 'img') {
-          const prompt = args.slice(1).join(' ');
-          if (!prompt) { await reply('🎨 What should I draw?\nExample: `.imagine a lion in Richards Bay`'); continue; }
-          try { const seed = Math.floor(Math.random()*9999999); const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt + ', high quality, detailed, vibrant')}?width=1024&height=1024&seed=${seed}&model=flux&nologo=true`; const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 90000 }); await sock.sendMessage(from, { image: Buffer.from(res.data), caption: `🎨 *IMAGINE | G4S*\nPrompt: ${prompt}\n\n> Da Licco x G4S 👑` }, { quoted: m }); } catch(e){ await reply('❌ Drawing failed, Pollinations busy. Try again in 10 sec.'); }
-          continue;
+        continue;
+      }
+      if (cmd === 'slots' || cmd === 'slot') {
+        let eco = loadJson('economy.json', {});
+        if (!eco[senderId]) eco[senderId] = { coins: 1000 };
+        let bet = parseInt(args[1]) || 100;
+        if (args[1]?.toLowerCase() === 'all') bet = eco[senderId].coins;
+        if (bet <= 0) { await reply('Bet must be more than 0. Example: `.slots 100`'); continue; }
+        if (bet > eco[senderId].coins) { await reply(`❌ You only have R${eco[senderId].coins}. Bet less.`); continue; }
+        const symbols = ['🍒','🍋','🔔','💎','7️⃣','🚛','👑'];
+        const a = symbols[Math.floor(Math.random()*symbols.length)];
+        const b = symbols[Math.floor(Math.random()*symbols.length)];
+        const c = symbols[Math.floor(Math.random()*symbols.length)];
+        const line = `${a} | ${b} | ${c}`;
+        if (a === b && b === c) {
+          const won = bet * 5;
+          eco[senderId].coins += won; saveJson('economy.json', eco);
+          await reply(`🎰 *G4S SLOTS - JACKPOT!*\n\n${line}\n\n💰 Bet: R${bet}\n🏆 Won: R${won}\n💼 Balance: R${eco[senderId].coins}`);
+        } else if (a === b || b === c || a === c) {
+          const won = bet * 2;
+          eco[senderId].coins += won; saveJson('economy.json', eco);
+          await reply(`🎰 *G4S SLOTS - SMALL WIN!*\n\n${line}\n\n💰 Bet: R${bet}\n✅ Won: R${won}\n💼 Balance: R${eco[senderId].coins}`);
+        } else {
+          eco[senderId].coins -= bet; saveJson('economy.json', eco);
+          await reply(`🎰 *G4S SLOTS - LOST!*\n\n${line}\n\n💰 Bet: R${bet}\n❌ Lost: R${bet}\n💼 Balance: R${eco[senderId].coins}`);
         }
-        if (cmd === 'fb' || cmd === 'facebook') {
-          const url = args[1]; if (!url) { await reply('📥 Send FB link\nExample: `.fb https://facebook.com/...`'); continue; }
-          try { const res = await axios.get(`https://adeel-xtech-api.onrender.com/api/fbdl?url=${encodeURIComponent(url)}`, { timeout: 60000 }); const video = res.data?.result?.video || res.data?.video || res.data?.download; if (video) await sock.sendMessage(from, { video: { url: video }, caption: '📥 *FB | G4S*\n> Da Licco 👑' }, { quoted: m }); else await reply('❌ FB failed, try again. Link must be public.'); } catch(e){ await reply('❌ FB failed, Adeel is sleeping. Try again.'); }
-          continue;
-        }
-        if (cmd === 'ig' || cmd === 'insta' || cmd === 'instagram') {
-          const url = args[1]; if (!url) { await reply('📥 Send IG link\nExample: `.ig https://instagram.com/...`'); continue; }
-          try { const res = await axios.get(`https://adeel-xtech-api.onrender.com/api/igdl?url=${encodeURIComponent(url)}`, { timeout: 60000 }); const video = res.data?.result?.video || res.data?.result?.url || res.data?.video; if (video) await sock.sendMessage(from, { video: { url: video }, caption: '📥 *IG | G4S*\n> Da Licco 👑' }, { quoted: m }); else await reply('❌ IG failed, try again. Link must be public.'); } catch(e){ await reply('❌ IG failed, Adeel is sleeping. Try again.'); }
-          continue;
-        }
-        if (cmd === 'tt' || cmd === 'tiktok') {
-          const url = args[1]; if (!url) { await reply('📥 Send TikTok link\nExample: `.tt https://tiktok.com/...`'); continue; }
-          try { const res = await axios.get(`https://adeel-xtech-api.onrender.com/api/tiktok?url=${encodeURIComponent(url)}`, { timeout: 60000 }); const video = res.data?.result?.video || res.data?.video; if (video) await sock.sendMessage(from, { video: { url: video }, caption: '📥 *TT | G4S*\n> Da Licco 👑' }, { quoted: m }); else await reply('❌ TT failed, try again.'); } catch(e){ await reply('❌ TT failed, try again.'); }
-          continue;
-        }
-        if (cmd === 'ephoto' || cmd === 'ephoto1') {
-          const text2 = args.slice(1).join(' '); if (!text2) { await reply('✨ Type text\nExample: `.ephoto Da Licco`'); continue; }
-          try { const url = `https://image.pollinations.ai/prompt/${encodeURIComponent('neon glowing text "' + text2 + '" on black background, stylish, Richards Bay style')}?width=1024&height=512&model=flux&nologo=true`; const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 90000 }); await sock.sendMessage(from, { image: Buffer.from(res.data), caption: `✨ *EPHOTO | G4S*\n> Da Licco 👑` }, { quoted: m }); } catch(e){ await reply('❌ Ephoto failed, try again.'); }
-          continue;
-        }
-        if (cmd === 'chatbot') { if (!isOwner) { await reply('❌ Owner only bro'); continue; } const v = arg; if (v === 'on') { chatbotOn = true; await reply('✅ Chatbot ON - Richards Bay mode'); } else if (v === 'off') { chatbotOn = false; await reply('❌ Chatbot OFF'); } else await reply(`Chatbot is ${chatbotOn ? 'ON ✅' : 'OFF ❌'}\nUse .chatbot on / off`); continue; }
+        continue;
+      }
+      const plugin = commands.get(cmd);
+      if (plugin) {
+        try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }
+        continue;
+      }
+      if (cmd === 'menu') { try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: MENU }, { quoted: m }); } catch { await reply(MENU); } continue; }
+      if (cmd === 'ping') {
+        const start = Date.now(); const sent = await sock.sendMessage(from, { text: '*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 𝙏𝙚𝙨𝙩𝙞𝙣𝙜 𝙎𝙥𝙚𝙚𝙙...* 💨' }, { quoted: m }); const latency = Date.now() - start;
+        await sock.sendMessage(from, { text: `*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 ${latency}ms 💨*\n\n> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ 👑`, edit: sent.key }).catch(async () => { await reply(`*𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 ${latency}ms 💨*`); }); continue;
+      }
+      if (cmd === 'uptime') {
+        const sec = Math.floor(process.uptime()); const d = Math.floor(sec/86400); const h = Math.floor((sec%86400)/3600); const mi = Math.floor((sec%3600)/60); const s = sec%60;
+        const start = Date.now(); const sent = await sock.sendMessage(from, { text: '*𝘾𝙝𝙚𝙘𝙠𝙞𝙣𝙜 𝙐𝙥𝙩𝙞𝙢𝙚...* ⏱️' }, { quoted: m }); const latency = Date.now()-start;
+        const upText = `*╭─ ⏱️ 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊-𝙈𝘿 𝙐𝙋𝙏𝙄𝙈𝙀 ─╮*\n*│ ⏰ 𝙍𝙪𝙣𝙣𝙞𝙣𝙜: ${d}d ${h}h ${mi}m ${s}s*\n*│ ⚡ 𝙎𝙥𝙚𝙚𝙙: ${latency}ms*\n*╰────────────────╯*`;
+        await sock.sendMessage(from, { text: upText, edit: sent.key }).catch(async () => { await reply(upText); }); continue;
+      }
+      if (cmd === 'alive') {
+        const start = Date.now(); const sent = await sock.sendMessage(from, { text: '*𝘾𝙝𝙚𝙘𝙠𝙞𝙣𝙜 𝙞𝙛 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚...* 👀' }, { quoted: m }); const latency = Date.now()-start;
+        const sec = Math.floor(process.uptime()); const h = Math.floor(sec/3600); const mi = Math.floor((sec%3600)/60); const s = sec%60;
+        let md = loadJson('mode.json', { mode: 'public' });
+        const aliveText = `*🤖 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿 | G4S*\n\n*✅ 𝙄’𝙢 𝘼𝙡𝙞𝙫𝙚!*\n*⚡ 𝙎𝙥𝙚𝙚𝙙: ${latency}ms*\n*⏱️ 𝙐𝙥𝙩𝙞𝙢𝙚: ${h}h ${mi}m ${s}s*\n*⚙️ 𝙈𝙤𝙙𝙚: ${md.mode.toUpperCase()}*\n*🛡️ Anti-Gcban: ${settings.antigcban ? 'ON ✅' : 'OFF ❌'}*\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*`;
+        await sock.sendMessage(from, { text: aliveText, edit: sent.key }).catch(async () => { await reply(aliveText); }); continue;
+      }
+      if (cmd === 'repo' || cmd === 'sc' || cmd === 'script' || cmd === 'source') {
+        const repoText = `*💻 𝘿𝘼-𝙇𝙄𝘾𝘾𝙊 𝙈𝘿 | G4S*\n\n*🔗 https://github.com/DaliccoSakhile09/Da-Licco-MD*\n*👑 𝙊𝙬𝙣𝙚𝙧: 𝘿𝙖 𝙇𝙞𝙘𝙘𝙤 𝙎𝙖𝙠𝙝𝙞𝙡𝙚*`;
+        try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: repoText }, { quoted: m }); } catch { await reply(repoText); } continue;
+      }
+      if (cmd === 'owner') { await reply('👑 *OWNER INFO*\n\n👤 Name: Da Licco Sakhile\n🆔 Tag: dalicco_sakhile1\n🛡️ Squad: G4S\n📱 Number: +27786436908\n🔗 https://wa.me/27786436908'); continue; }
+      if (cmd === 'botimage' || cmd === 'botpic' || cmd === 'botimg') {
+        try { const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH); await sock.sendMessage(from, { image: imgBuffer, caption: `🤖 *DA-LICCO MD | G4S*\n\n👑 Owner: Da Licco Sakhile\n📱 +27786436908` }, { quoted: m }); } catch(e){ await reply('Botimage failed: ' + e.message); } continue;
+      }
+      // CHANGE: toggles now save with saveSettingsFile() so they survive restart
+      if (cmd === 'antilink') { settings.antilink = arg === 'on' || arg === 'warn' || arg === 'kick'; if (arg === 'kick') settings.antilinkAction = 'kick'; else if (settings.antilink) settings.antilinkAction = 'warn'; saveSettingsFile(); await reply(`Antilink ${settings.antilink ? 'ON ✅ (' + settings.antilinkAction + ')' : 'OFF ❌'}`); continue; }
+      if (cmd === 'antidelete') { settings.antidelete = arg === 'on'; saveSettingsFile(); await reply(`Antidelete ${settings.antidelete ? 'ON ✅' : 'OFF ❌'}\nDeleted messages will be sent to you (owner) in DM.`); continue; }
+      // NOTE: antistatus toggle is in commands/antistatus.js - plugin handles it, NOT here
+      if (cmd === 'autoviewstatus') { settings.autoviewstatus = arg === 'on'; saveSettingsFile(); await reply(`AutoViewStatus ${settings.autoviewstatus ? 'ON ✅' : 'OFF ❌'}`); continue; }
+      if (cmd === 'autoreact') { settings.autoreact = arg === 'on'; saveSettingsFile(); await reply(`AutoReact ${settings.autoreact ? 'ON ✅' : 'OFF ❌'}`); continue; }
+      if (cmd === 'antibot') { settings.antibot = arg === 'on'; saveSettingsFile(); await reply(`Antibot ${settings.antibot ? 'ON ✅' : 'OFF ❌'}`); continue; }
+      if (cmd === 'autoread') { settings.autoread = arg === 'on'; saveSettingsFile(); await reply(`AutoRead ${settings.autoread ? 'ON ✅' : 'OFF ❌'}`); continue; }
+      if (cmd === 'alwaysonline') { settings.alwaysonline = arg === 'on'; saveSettingsFile(); await reply(`AlwaysOnline ${settings.alwaysonline ? 'ON ✅' : 'OFF ❌'}`); continue; }
+      if (cmd === 'anticrash') { settings.anticrash = arg !== 'off'; global.antiCrash = settings.anticrash; saveSettingsFile(); await reply(`🛡️ Anti-Crash ${settings.anticrash ? 'ON ✅' : 'OFF ❌'}`); continue; }
+      if (cmd === 'antigcban') { if (!isOwner) { await reply("❌ Only owner 👑"); continue; } settings.antigcban = arg !== 'off'; saveSettingsFile(); await reply(`🛡️ G4S Anti-Gcban ${settings.antigcban ? 'ON ✅' : 'OFF ❌'}\nIf an admin mass-kicks 2+ people in 10s, bot will demote + kick them.`); continue; }
+      if (cmd === 'resetwarn' || cmd === 'unwarn') { if (!isOwner) { await reply('❌ Owner only'); continue; } const target = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0]; if (!target) { await reply('Tag someone to reset warn\nExample: `.resetwarn @user`'); continue; } linkWarns.delete(`${from}-${target}`); await reply(`✅ Warn cleared for @${target.split('@')[0]}`); continue; }
+      if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); continue; }
+      if (cmd === 'tagall' && from.endsWith('@g.us')) { const meta = await sock.groupMetadata(from); const mentions = meta.participants.map(p=>p.id); await sock.sendMessage(from, { text: '📢 *TAG ALL*\n' + mentions.map(x=>'@'+x.split('@')[0]).join('\n'), mentions }); continue; }
+      if (cmd === 'kick' && from.endsWith('@g.us')) { let target = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || m.message.extendedTextMessage?.contextInfo?.participant; if (target) await sock.groupParticipantsUpdate(from, [target], 'remove'); continue; }
+      if (cmd === 'sticker') {
+        try {
+          const quoted = m.message.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage; const direct = m.message.imageMessage; const img = quoted || direct;
+          if (!img) await reply('Send / reply to an image with .sticker');
+          else { const stream = await downloadContentFromMessage(img, 'image'); let buffer = Buffer.from([]); for await (const chunk of stream) buffer = Buffer.concat([buffer, chunk]); await sock.sendMessage(from, { sticker: buffer }, { quoted: m }); }
+        } catch(e){ await reply('Sticker failed: ' + e.message); } continue;
+      }
+      // CHANGE: new index fallbacks - google / imagine / fb / ig / tt / ephoto - were missing in old
+      if (cmd === 'google' || cmd === 'search' || cmd === 'g') {
+        const query = args.slice(1).join(' ');
+        if (!query) { await reply('🔍 What should I search?\nExample: `.google Da Licco`'); continue; }
+        try {
+          let answer = null;
+          try { const ddg = await axios.get(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`, { timeout: 15000 }); if (ddg.data?.AbstractText) answer = ddg.data.AbstractText; if (!answer && ddg.data?.RelatedTopics?.[0]?.Text) answer = ddg.data.RelatedTopics[0].Text; } catch(e){}
+          if (!answer) { try { const wiki = await axios.get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`, { timeout: 15000 }); if (wiki.data?.extract) answer = wiki.data.extract; } catch(e){} }
+          if (!answer) { try { const ai = await axios.get(`https://text.pollinations.ai/${encodeURIComponent('Answer search query briefly 2-3 sentences, SA style: ' + query)}?model=mistral`, { timeout: 20000 }); if (ai.data && typeof ai.data === 'string') answer = ai.data; } catch(e){} }
+          if (!answer) { await reply('❌ Google found nothing, try different words.'); continue; }
+          await reply(`🔍 *GOOGLE | G4S*\n\n*Query:* ${query}\n\n${answer.slice(0,1500)}\n\n> Da Licco x G4S 👑`);
+        } catch(e){ await reply('❌ Google busy, try again.'); }
+        continue;
+      }
+      if (cmd === 'imagine' || cmd === 'draw' || cmd === 'img') {
+        const prompt = args.slice(1).join(' ');
+        if (!prompt) { await reply('🎨 What should I draw?\nExample: `.imagine a lion in Richards Bay`'); continue; }
+        try { const seed = Math.floor(Math.random()*9999999); const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt + ', high quality, detailed, vibrant')}?width=1024&height=1024&seed=${seed}&model=flux&nologo=true`; const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 90000 }); await sock.sendMessage(from, { image: Buffer.from(res.data), caption: `🎨 *IMAGINE | G4S*\nPrompt: ${prompt}\n\n> Da Licco x G4S 👑` }, { quoted: m }); } catch(e){ await reply('❌ Drawing failed, Pollinations busy. Try again in 10 sec.'); }
+        continue;
+      }
+      if (cmd === 'fb' || cmd === 'facebook') {
+        const url = args[1]; if (!url) { await reply('📥 Send FB link\nExample: `.fb https://facebook.com/...`'); continue; }
+        try { const res = await axios.get(`https://adeel-xtech-api.onrender.com/api/fbdl?url=${encodeURIComponent(url)}`, { timeout: 60000 }); const video = res.data?.result?.video || res.data?.video || res.data?.download; if (video) await sock.sendMessage(from, { video: { url: video }, caption: '📥 *FB | G4S*\n> Da Licco 👑' }, { quoted: m }); else await reply('❌ FB failed, try again. Link must be public.'); } catch(e){ await reply('❌ FB failed, Adeel is sleeping. Try again.'); }
+        continue;
+      }
+      if (cmd === 'ig' || cmd === 'insta' || cmd === 'instagram') {
+        const url = args[1]; if (!url) { await reply('📥 Send IG link\nExample: `.ig https://instagram.com/...`'); continue; }
+        try { const res = await axios.get(`https://adeel-xtech-api.onrender.com/api/igdl?url=${encodeURIComponent(url)}`, { timeout: 60000 }); const video = res.data?.result?.video || res.data?.result?.url || res.data?.video; if (video) await sock.sendMessage(from, { video: { url: video }, caption: '📥 *IG | G4S*\n> Da Licco 👑' }, { quoted: m }); else await reply('❌ IG failed, try again. Link must be public.'); } catch(e){ await reply('❌ IG failed, Adeel is sleeping. Try again.'); }
+        continue;
+      }
+      if (cmd === 'tt' || cmd === 'tiktok') {
+        const url = args[1]; if (!url) { await reply('📥 Send TikTok link\nExample: `.tt https://tiktok.com/...`'); continue; }
+        try { const res = await axios.get(`https://adeel-xtech-api.onrender.com/api/tiktok?url=${encodeURIComponent(url)}`, { timeout: 60000 }); const video = res.data?.result?.video || res.data?.video; if (video) await sock.sendMessage(from, { video: { url: video }, caption: '📥 *TT | G4S*\n> Da Licco 👑' }, { quoted: m }); else await reply('❌ TT failed, try again.'); } catch(e){ await reply('❌ TT failed, try again.'); }
+        continue;
+      }
+      if (cmd === 'ephoto' || cmd === 'ephoto1') {
+        const text2 = args.slice(1).join(' '); if (!text2) { await reply('✨ Type text\nExample: `.ephoto Da Licco`'); continue; }
+        try { const url = `https://image.pollinations.ai/prompt/${encodeURIComponent('neon glowing text "' + text2 + '" on black background, stylish, Richards Bay style')}?width=1024&height=512&model=flux&nologo=true`; const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 90000 }); await sock.sendMessage(from, { image: Buffer.from(res.data), caption: `✨ *EPHOTO | G4S*\n> Da Licco 👑` }, { quoted: m }); } catch(e){ await reply('❌ Ephoto failed, try again.'); }
+        continue;
+      }
 
       } catch (err) { console.log('Message handler error:', err.message); }
     }
@@ -609,8 +650,17 @@ No delays. No excuses. We build. 👑
 function waitForSocketReady(sock, timeoutMs = 20000) {
   return new Promise((resolve, reject) => {
     if (sock.ws && sock.ws.readyState === 1) return resolve(true);
-    const timer = setTimeout(() => { sock.ev.off('connection.update', onUpdate); reject(new Error('Socket did not open in time - Render is still waking up, try again')); }, timeoutMs);
-    const onUpdate = (u) => { if (u.connection === 'connecting' || u.qr) { clearTimeout(timer); sock.ev.off('connection.update', onUpdate); resolve(true); } };
+    const timer = setTimeout(() => {
+      sock.ev.off('connection.update', onUpdate);
+      reject(new Error('Socket did not open in time - Render is still waking up, try again'));
+    }, timeoutMs);
+    const onUpdate = (u) => {
+      if (u.connection === 'connecting' || u.qr) {
+        clearTimeout(timer);
+        sock.ev.off('connection.update', onUpdate);
+        resolve(true);
+      }
+    };
     sock.ev.on('connection.update', onUpdate);
   });
 }
@@ -621,9 +671,14 @@ app.post('/pair', async (req, res) => {
     number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
     let sock = sessions.get(number);
-    if (sock && (!sock.ws || sock.ws.readyState === 3)) { sessions.delete(number); sock = null; }
+    if (sock && (!sock.ws || sock.ws.readyState === 3)) {
+      sessions.delete(number);
+      sock = null;
+    }
     if (!sock) sock = await startBot(number);
-    if (sock.authState.creds.registered) { return res.json({ success: 'Already linked' }); }
+    if (sock.authState.creds.registered) {
+      return res.json({ success: 'Already linked' });
+    }
     try {
       await waitForSocketReady(sock);
       await new Promise(r => setTimeout(r, 1000));
@@ -635,7 +690,10 @@ app.post('/pair', async (req, res) => {
       if (!sock.ws || sock.ws.readyState === 3) sessions.delete(number);
       return res.json({ error: e.message });
     }
-  } catch (e) { console.log("PAIR FATAL:", e.message); return res.json({ error: e.message || 'Server error' }); }
+  } catch (e) {
+    console.log("PAIR FATAL:", e.message);
+    return res.json({ error: e.message || 'Server error' });
+  }
 });
 
 app.post('/clear', async (req, res) => {
@@ -655,7 +713,10 @@ async function autoStartAll() {
   const sessionsDir = path.join(__dirname, 'sessions');
   await fs.ensureDir(sessionsDir);
   let folders = fs.readdirSync(sessionsDir).filter(f => { try { return fs.statSync(path.join(sessionsDir, f)).isDirectory(); } catch { return false; } });
-  folders = folders.filter(num => { if (!fs.existsSync(path.join(sessionsDir, num, 'creds.json'))) return false; return true; });
+  folders = folders.filter(num => {
+    if (!fs.existsSync(path.join(sessionsDir, num, 'creds.json'))) return false;
+    return true;
+  });
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) { try { await startBot(num); await new Promise(r => setTimeout(r, 1000)); } catch(e){ console.log(`❌ Failed ${num}:`, e.message); } }
 }

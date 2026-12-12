@@ -55,7 +55,7 @@ if (fs.existsSync(cmdDir)) {
   }
 } else { console.log('⚠️ No commands folder found!'); }
 
-// ===== MENU ONLY CHANGED - YOUR STYLE KEPT + NEW COMMANDS + SUDO =====
+// ===== MENU ONLY CHANGED - YOUR STYLE KEPT + NEW COMMANDS + SUDO + BIBLE + DICTIONARY IN LIFE =====
 const MENU = `╭━━━━━━━━━━━━━━━━╮
 ┃  🤖 𝐆𝟒𝐒 | 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
@@ -100,6 +100,8 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐚𝐝𝐯𝐢𝐜𝐞  .𝐪𝐮𝐨𝐭𝐞
 │ .𝐣𝐨𝐤𝐞  .𝐟𝐥𝐢𝐫𝐭
 │ .𝐟𝐚𝐜𝐭  .𝐦𝐨𝐭𝐢𝐯𝐚𝐭𝐢𝐨𝐧
+│ .𝐛𝐢𝐛𝐥𝐞  .𝐯𝐞𝐫𝐬𝐞
+│ .𝐝𝐢𝐜𝐭𝐢𝐨𝐧𝐚𝐫𝐲  .𝐝𝐢𝐜𝐭
 │ 💛 𝐋𝐢𝐯𝐞, 𝐋𝐚𝐮𝐠𝐡, 𝐋𝐨𝐯𝐞
 ╰──────────╯
 
@@ -129,14 +131,14 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐬𝐚𝐯𝐞  - 𝐒𝐚𝐯𝐞 𝐒𝐭𝐚𝐭𝐮𝐬
 │ .𝐡𝐞𝐥𝐩  - 𝐂𝐨𝐧𝐭𝐚𝐜𝐭 𝐎𝐰𝐧𝐞𝐫
 │ .𝐪𝐫𝐜𝐨𝐝𝐞  .𝐰𝐞𝐚𝐭𝐡𝐞𝐫
-│ .𝐝𝐞𝐟𝐢𝐧𝐞  .𝐭𝐭𝐬
+│ .𝐭𝐭𝐬
 │ .𝐣𝐢𝐝  .𝐠𝐞𝐭𝐩𝐩  .𝐜𝐣𝐢𝐝
 │ .𝐢𝐝  .𝐠𝐞𝐭𝐥𝐢𝐝  .𝐭𝐨𝐮𝐫𝐥
 │ .𝐭𝐚𝐤𝐞  .𝐚𝐭𝐭𝐩
 │ .𝐭𝐨𝐢𝐦𝐠  .𝐭𝐨𝐯𝐢𝐝𝐞𝐨
 │ .𝐭𝐨𝐝𝐨  .𝐧𝐨𝐭𝐞
 │ .𝐭𝐨𝐩𝐝𝐟  .𝐪𝐫  .𝐬𝐡𝐨𝐫𝐭𝐥𝐢𝐧𝐤
-│ .𝐜𝐮𝐫𝐫𝐞𝐧𝐜𝐲  .𝐜𝐚𝐥𝐜
+│ .𝐜𝐮𝐫𝐫𝐞𝐧𝐜𝐲  .𝐜𝐚𝐥𝐜  .𝐝𝐞𝐟𝐢𝐧𝐞
 ╰────────────╯
 
 ╭─ 🎨 𝐄𝐏𝐇𝐎𝐓𝐎 ──╮
@@ -347,8 +349,8 @@ No delays. No excuses. We build. 👑
       if (settings.antidelete && m.key.id) {
         try {
           let buf = null, mtype = null;
-          if (m.message.imageMessage) mtype = 'image';
-          if (m.message.videoMessage) mtype = 'video';
+          if (m.message.imageMessage) { mtype = 'image'; try { const s = await downloadContentFromMessage(m.message.imageMessage, 'image'); let b = Buffer.from([]); for await (const c of s) b = Buffer.concat([b, c]); buf = b; } catch {} }
+          if (m.message.videoMessage) { mtype = 'video'; try { const s = await downloadContentFromMessage(m.message.videoMessage, 'video'); let b = Buffer.from([]); for await (const c of s) b = Buffer.concat([b, c]); buf = b; } catch {} }
           global.msgCache.set(m.key.id, { text, sender: m.key.participant || m.key.remoteJid, chat: m.key.remoteJid, type: mtype, buffer: buf });
           if (global.msgCache.size > 100) { const k = global.msgCache.keys().next().value; global.msgCache.delete(k); }
           deletedCache.set(m.key.id, m);
@@ -761,4 +763,4 @@ async function autoStartAll() {
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) { try { await startBot(num); await new Promise(r => setTimeout(r, 1000)); } catch(e){ console.log(`❌ Failed ${num}:`, e.message); } }
 }
-autoStartAll(); 
+autoStartAll();

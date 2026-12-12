@@ -13,11 +13,10 @@ const PORT = process.env.PORT || 3000;
 const OWNER = process.env.OWNER_NUMBER || "27786436908";
 const BOT_IMAGE_PATH = path.join(__dirname, 'IMG-20261116-WA0069.jpg');
 const sessions = new Map();
-let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false, anticrash: true, antigcban: true, antivv: false };
+let settings = { antilink: false, antidelete: false, antistatus: false, autoviewstatus: false, autoreact: false, antibot: false, autoread: false, alwaysonline: false, anticrash: true, antigcban: true };
 global.antiCrash = true;
 global.welcomeGroups = global.welcomeGroups || new Set();
 global.goodbyeGroups = global.goodbyeGroups || new Set();
-global.viewOnceCache = global.viewOnceCache || new Map();
 global.msgCache = global.msgCache || new Map();
 global.gcbanTracker = global.gcbanTracker || new Map();
 
@@ -69,9 +68,10 @@ const MENU = `╭━━━━━━━━━━━━━━━━╮
 │ .𝐨𝐰𝐧𝐞𝐫  .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞  .𝐫𝐞𝐩𝐨
 ╰─────────────╯
 
-╭─ 🎭 𝐆𝐀𝐌𝐄 ──╮
+╭─ 🎭 𝐆𝐀𝐌𝐄 | 𝐆𝟒𝐒 ──╮
 │ .𝐡𝐞𝐢𝐬𝐭  .𝐛𝐚𝐥  .𝐝𝐚𝐢𝐥𝐲
 │ .𝐡𝐚𝐮𝐥  .𝐭𝐚𝐱𝐢  .𝐬𝐥𝐨𝐭𝐬
+│ 🛡️ 𝐆𝟒𝐒 𝐆𝐚𝐧𝐠 — 𝐏𝐥𝐚𝐲 & 𝐄𝐚𝐫𝐧
 ╰──────────╯
 
 ╭─ 📥 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃 ──╮
@@ -148,7 +148,8 @@ async function startBot(number) {
       console.log(`✅ ${number} ONLINE`);
       setTimeout(async () => {
         try {
-          const botJid = number + '@s.whatsapp.net';
+          const realBotJid = sock.user?.id?.split(':')[0] + '@s.whatsapp.net';
+          console.log('📤 Sending connect msg to BOT ONLY:', realBotJid);
           const caption = `╭━━━━━━━━━━━━━━━━╮
 ┃  ✅ 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃 𝐂𝐎𝐍𝐍𝐄𝐂𝐓𝐄𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
@@ -169,14 +170,18 @@ Type *.ping* to check speed.
 No delays. No excuses. We build. 👑
 
 > _Powered by Da Licco x G4S — Built from scratch._`;
+          let msgContent;
           try {
             const imgBuffer = fs.readFileSync(BOT_IMAGE_PATH);
-            await sock.sendMessage(botJid, { image: imgBuffer, caption });
+            msgContent = { image: imgBuffer, caption };
+            console.log('✅ Bot image found, sending with image');
           } catch(e) {
-            await sock.sendMessage(botJid, { text: caption });
+            console.log('⚠️ Bot image NOT found:', e.message, '- sending text only');
+            msgContent = { text: caption };
           }
+          await sock.sendMessage(realBotJid, msgContent).then(() => console.log('✅ Connect msg sent to BOT ONLY')).catch(e => console.log('❌ Failed to BOT:', e.message));
         } catch(e){ console.log('Connect msg failed:', e.message); }
-      }, 2000);
+      }, 3000);
     }
     if (connection === 'close') {
       const statusCode = lastDisconnect?.error?.output?.statusCode;
@@ -265,42 +270,7 @@ No delays. No excuses. We build. 👑
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (let m of messages) {
       try {
-      // ===== VV AUTO-SAVE + ANTI-VV (TO BOT ITSELF) =====
-      try {
-        let base = m.message?.ephemeralMessage?.message || m.message?.viewOnceMessageV2Extension?.message || m.message;
-        let vo = base?.viewOnceMessageV2?.message || base?.viewOnceMessage?.message || base?.viewOnceMessageV2Extension?.message || base?.documentWithCaptionMessage?.message?.viewOnceMessageV2?.message;
-        if (!vo && m.message?.ephemeralMessage?.message?.viewOnceMessageV2) vo = m.message.ephemeralMessage.message.viewOnceMessageV2.message;
-        if (!vo && m.message?.ephemeralMessage?.message?.viewOnceMessage) vo = m.message.ephemeralMessage.message.viewOnceMessage.message;
-
-        if (vo) {
-          const img = vo.imageMessage; const vid = vo.videoMessage; const aud = vo.audioMessage;
-          const type = img ? 'image' : vid ? 'video' : aud ? 'audio' : null;
-          const msgObj = img || vid || aud;
-          if (type && msgObj) {
-            const stream = await downloadContentFromMessage(msgObj, type);
-            let buf = Buffer.from([]);
-            for await (const c of stream) buf = Buffer.concat([buf, c]);
-            const saveObj = { type, buffer: buf, from: m.key.remoteJid, sender: m.key.participant || m.key.remoteJid, time: Date.now() };
-            global.viewOnceCache.set(m.key.id, saveObj);
-            global.viewOnceCache.set(m.key.remoteJid + '_' + m.key.id, saveObj);
-            global.viewOnceCache.set('last_' + m.key.remoteJid, saveObj);
-            console.log('✅ VV SAVED:', m.key.id, type, buf.length);
-            if (global.viewOnceCache.size > 200) { const firstKey = global.viewOnceCache.keys().next().value; global.viewOnceCache.delete(firstKey); }
-
-            // ===== ANTI-VV - PUBLIC MODE: SEND TO BOT ITSELF =====
-            if (settings.antivv) {
-              try {
-                const botJid = number + '@s.whatsapp.net';
-                const sender = m.key.participant || m.key.remoteJid;
-                const caption = `👀 *ANTI-VV | G4S*\n\n👤 From: @${sender.split('@')[0]}\n💬 Chat: ${m.key.remoteJid}\n📸 Type: ${type}\n🕒 Time: ${new Date().toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })}`;
-                if (type === 'image') await sock.sendMessage(botJid, { image: buf, caption, mentions: [sender] });
-                if (type === 'video') await sock.sendMessage(botJid, { video: buf, caption, mentions: [sender] });
-                if (type === 'audio') await sock.sendMessage(botJid, { audio: buf, mimetype: 'audio/mp4', ptt: true });
-              } catch(e){ console.log('AntiVV forward failed:', e.message); }
-            }
-          }
-        }
-      } catch(e) { console.log('Auto VV save failed:', e.message); }
+      // VV AUTO-SAVE REMOVED - Da Licco - MD does not save View Once media
 
       if (m.key.remoteJid === 'status@broadcast') {
         if (settings.autoviewstatus) await sock.readMessages([m.key]).catch(()=>{});
@@ -500,7 +470,7 @@ No delays. No excuses. We build. 👑
         continue;
       }
       const plugin = commands.get(cmd);
-      if (plugin && cmd !== 'vv' && cmd !== 'vv2') {
+      if (plugin) {
         try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }
         continue;
       }
@@ -541,36 +511,7 @@ No delays. No excuses. We build. 👑
       if (cmd === 'anticrash') { settings.anticrash = arg !== 'off'; global.antiCrash = settings.anticrash; await reply(`🛡️ Anti-Crash ${settings.anticrash ? 'ON ✅' : 'OFF ❌'}`); continue; }
       if (cmd === 'antigcban') { if (!isOwner) { await reply("❌ Only owner 👑"); continue; } settings.antigcban = arg !== 'off'; await reply(`🛡️ G4S Anti-Gcban ${settings.antigcban ? 'ON ✅' : 'OFF ❌'}\nIf an admin mass-kicks 2+ people in 10s, bot will demote + kick them.`); continue; }
       if (cmd === 'delstatus') { await sock.sendMessage('status@broadcast', { delete: m.key }).catch(()=>{}); await reply('Status deleted ✅'); continue; }
-      if (cmd === 'vv' || cmd === 'vv2') {
-        try {
-          const quotedId = m.message.extendedTextMessage?.contextInfo?.stanzaId;
-          const quotedParticipant = m.message.extendedTextMessage?.contextInfo?.participant;
-          let data = null;
-          if (quotedId) data = global.viewOnceCache.get(quotedId);
-          if (!data && quotedId) data = global.viewOnceCache.get(from + '_' + quotedId);
-          if (!data && quotedId && quotedParticipant) data = global.viewOnceCache.get(quotedParticipant + '_' + quotedId);
-          if (!data) data = global.viewOnceCache.get('last_' + from);
-          if (!data) {
-            const quotedMsg = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
-            const vo2 = quotedMsg?.viewOnceMessageV2?.message || quotedMsg?.viewOnceMessage?.message || quotedMsg?.viewOnceMessageV2Extension?.message;
-            if (vo2) {
-              const img2 = vo2.imageMessage; const vid2 = vo2.videoMessage; const aud2 = vo2.audioMessage;
-              const type2 = img2 ? 'image' : vid2 ? 'video' : aud2 ? 'audio' : null;
-              const obj2 = img2 || vid2 || aud2;
-              if (type2 && obj2) {
-                const stream = await downloadContentFromMessage(obj2, type2);
-                let buf = Buffer.from([]); for await (const c of stream) buf = Buffer.concat([buf, c]);
-                data = { type: type2, buffer: buf };
-              }
-            }
-          }
-          if (!data) { await reply('❌ No ViewOnce found.\n\n1. Bot must have been ONLINE when the ViewOnce was sent\n2. You must REPLY directly to that ViewOnce with .vv\n3. If bot restarted, the VV is gone (cache cleared)'); continue; }
-          if (data.type === 'image') await sock.sendMessage(from, { image: data.buffer, caption: '👀 ViewOnce recovered' }, { quoted: m });
-          else if (data.type === 'video') await sock.sendMessage(from, { video: data.buffer, caption: '👀 ViewOnce recovered' }, { quoted: m });
-          else if (data.type === 'audio') await sock.sendMessage(from, { audio: data.buffer, mimetype: 'audio/mp4', ptt: true }, { quoted: m });
-        } catch(e){ await reply('VV failed: ' + e.message); }
-        continue;
-      }
+      // OLD .vv HANDLER REMOVED - Now handled by commands/vv.js (safe version)
       if (cmd === 'tagall' && from.endsWith('@g.us')) { const meta = await sock.groupMetadata(from); const mentions = meta.participants.map(p=>p.id); await sock.sendMessage(from, { text: '📢 *TAG ALL*\n' + mentions.map(x=>'@'+x.split('@')[0]).join('\n'), mentions }); continue; }
       if (cmd === 'kick' && from.endsWith('@g.us')) { let target = m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || m.message.extendedTextMessage?.contextInfo?.participant; if (target) await sock.groupParticipantsUpdate(from, [target], 'remove'); continue; }
       if (cmd === 'sticker') {

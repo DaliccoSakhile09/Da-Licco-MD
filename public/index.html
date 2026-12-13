@@ -3,16 +3,38 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DA-LICCO MD - Pairing</title>
+<title>DA-LICCO MD - Portfolio & Pairing</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:'Arial Black',Arial,Helvetica,sans-serif}
-  body{background:#070310;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;color:#fff}
-  .card{background:#0f0a24;width:100%;max-width:430px;border-radius:20px;padding:30px 24px;text-align:center;border:2px solid #2a1a5e;box-shadow:0 0 40px rgba(124,58,237,.4),0 10px 40px rgba(0,0,0,.6)}
+  body{background:#070310;min-height:100vh;color:#fff;padding:20px;padding-top:70px}
+  /* TOP BAR */
+  .topbar{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(7,3,16,.95);display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:2px solid #2a1a5e}
+  .top-logo{font-size:18px;letter-spacing:1px}
+  .top-logo span{background:linear-gradient(90deg,#3B82F6,#A855F7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .menu-btn{width:44px;height:44px;background:linear-gradient(135deg,#2563EB,#A855F7);border:2px solid #fff;border-radius:10px;font-size:22px;color:#fff;cursor:pointer;box-shadow:0 0 20px rgba(168,85,247,.6)}
+  /* SIDE MENU */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;z-index:150}
+  .overlay.show{display:block}
+  .sidemenu{position:fixed;top:0;right:-280px;width:260px;height:100%;background:#0f0a24;border-left:2px solid #2a1a5e;z-index:200;transition:.3s;padding:20px}
+  .sidemenu.open{right:0}
+  .sidemenu h3{margin-bottom:18px;font-size:18px}
+  .sidemenu h3 span{color:#A855F7}
+  .sidemenu a{display:block;background:#1e1b4b;border:2px solid #312e81;color:#fff;text-decoration:none;padding:13px 12px;border-radius:12px;margin-bottom:10px;font-size:14px}
+  .sidemenu a:hover{border-color:#A855F7}
+  .close-btn{width:100%;background:#1e1b4b;border:2px solid #4338ca;color:#fff;padding:12px;border-radius:12px;margin-top:10px;cursor:pointer;font-size:14px}
+  /* LAYOUT */
+  .wrap{max-width:430px;margin:0 auto}
+  .card{background:#0f0a24;width:100%;border-radius:20px;padding:30px 24px;text-align:center;border:2px solid #2a1a5e;box-shadow:0 0 40px rgba(124,58,237,.4),0 10px 40px rgba(0,0,0,.6);margin-bottom:20px}
   .logo{width:95px;height:95px;background:linear-gradient(135deg,#2563EB,#A855F7);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:44px;margin:0 auto 14px;box-shadow:0 0 30px rgba(168,85,247,.7);border:3px solid #fff}
   h1{font-size:32px;letter-spacing:1px;font-weight:900;text-shadow:0 0 20px rgba(168,85,247,.6)}
   h1 span{background:linear-gradient(90deg,#3B82F6,#A855F7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-  .sub{color:#a5b4fc;font-size:13px;margin:10px 0 20px;font-weight:700;letter-spacing:.5px}
+  h2{font-size:22px;margin-bottom:10px;letter-spacing:1px}
+  h2 span{color:#A855F7}
+  .sub{color:#a5b4fc;font-size:13px;margin:10px 0 20px;font-weight:700;letter-spacing:.5px;line-height:1.6}
   .badge{display:inline-block;background:linear-gradient(90deg,#1e40af,#6d28d9);color:#fff;padding:8px 18px;border-radius:20px;font-size:13px;font-weight:900;margin-bottom:20px;letter-spacing:1px;border:1px solid #a78bfa}
+  .btn{width:100%;background:linear-gradient(90deg,#2563EB,#9333EA);color:#fff;border:none;padding:16px;border-radius:12px;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 5px 25px rgba(147,51,234,.6);letter-spacing:1px;text-transform:uppercase;display:block;text-decoration:none;margin-bottom:12px}
+  .btn-green{background:linear-gradient(90deg,#16a34a,#22c55e);box-shadow:0 5px 25px rgba(34,197,94,.5)}
+  .btn-outline{background:#1e1b4b;border:2px solid #4338ca;box-shadow:none}
   label{display:block;text-align:left;color:#c7d2fe;font-size:14px;margin-bottom:8px;font-weight:900}
   .input-box{display:flex;background:#1e1b4b;border:2px solid #4338ca;border-radius:12px;overflow:hidden;margin-bottom:16px}
   .input-box span{padding:15px 12px;color:#60a5fa;font-weight:900;font-size:18px}
@@ -27,36 +49,121 @@
   .footer b{color:#fff;font-weight:900}
   .steps{text-align:left;background:#1e1b4b;border:2px solid #312e81;border-radius:12px;padding:15px;margin-top:18px;font-size:13px;line-height:1.9;color:#c7d2fe;font-weight:700}
   .steps b{color:#fff;font-weight:900;font-size:14px}
+  .box{text-align:left;background:#1e1b4b;border:2px solid #312e81;border-radius:12px;padding:15px;margin-top:14px;font-size:13px;line-height:1.8;color:#c7d2fe;font-weight:700}
+  .box b{color:#fff}
+  .hidden{display:none}
 </style>
 </head>
 <body>
-  <div class="card">
-    <div class="logo">🤖</div>
-    <h1>DA-LICCO <span>MD</span></h1>
-    <p class="sub">LINK YOUR WHATSAPP WITH PAIRING CODE</p>
-    <div class="badge">● ONLINE • PUBLIC BOT</div>
 
-    <label>ENTER WHATSAPP NUMBER</label>
-    <div class="input-box">
-      <span>+</span>
-      <input id="number" type="tel" placeholder="27744724609" value="">
+<div class="topbar">
+  <div class="top-logo">DA-LICCO <span>MD 👑</span></div>
+  <button class="menu-btn" onclick="toggleMenu()">☰</button>
+</div>
+
+<div class="overlay" id="overlay" onclick="toggleMenu()"></div>
+<div class="sidemenu" id="sidemenu">
+  <h3>DA-LICCO <span>MENU</span></h3>
+  <a href="#" onclick="showSection('portfolio');toggleMenu();return false;">🏠 PORTFOLIO</a>
+  <a href="#" onclick="showSection('pairing');toggleMenu();return false;">🔗 PAIRING SITE</a>
+  <a href="https://whatsapp.com/channel/0029VbEGWN1DTkJw4i7ry919" target="_blank">📢 WHATSAPP CHANNEL</a>
+  <a href="#" onclick="showSection('safety');toggleMenu();return false;">🛡️ SAFETY HUB - COMING SOON</a>
+  <button class="close-btn" onclick="toggleMenu()">CLOSE ✕</button>
+</div>
+
+<div class="wrap">
+
+  <!-- PORTFOLIO -->
+  <div id="sec-portfolio">
+    <div class="card">
+      <div class="logo">🤖</div>
+      <h1>DA-LICCO <span>MD</span></h1>
+      <p class="sub">YOUNG DEVELOPER<br>I BUILD. I PROTECT.</p>
+      <div class="badge">● ONLINE • DEVELOPER, NOT JUST A USER</div>
+      <p class="sub" style="margin-top:0">I'M DA-LICCO. I BUILD WHATSAPP BOTS, PAIRING SITES & SAFETY TOOLS. I CARE ABOUT YOUR PRIVACY.</p>
+      <a class="btn" href="#" onclick="showSection('pairing');return false;">🔗 GO TO PAIRING</a>
+      <a class="btn btn-green" href="https://whatsapp.com/channel/0029VbEGWN1DTkJw4i7ry919" target="_blank">📢 JOIN MY CHANNEL</a>
+      <a class="btn btn-outline" href="#" onclick="showSection('safety');return false;">🛡️ SAFETY HUB - COMING 31 DEC</a>
     </div>
-    <button id="btn" onclick="getCode()">GET CODE</button>
 
-    <div id="result"></div>
-
-    <div class="steps">
-      <b>HOW TO LINK:</b><br>
-      1. ENTER NUMBER & TAP GET CODE<br>
-      2. COPY THE 8-DIGIT CODE<br>
-      3. WHATSAPP > LINKED DEVICES > LINK WITH PHONE NUMBER<br>
-      4. PASTE CODE QUICKLY - EXPIRES IN 30 SEC
+    <div class="card">
+      <h2>ABOUT <span>ME 👑</span></h2>
+      <p class="sub" style="text-align:left">I'M NOT JUST A USER. I'M A DEVELOPER.<br><br>I BUILD BOTS, SO I KNOW HOW THEY WORK. NOW I TEACH YOU HOW TO STAY SAFE FROM BAD ONES.</p>
+      <div class="box">
+        <b>🤖 BOT DEVELOPER</b><br>I build WhatsApp MD bots<br><br>
+        <b>🔗 PAIRING SITES</b><br>Easy pairing, no stress<br><br>
+        <b>🛡️ SAFETY HUB</b><br>Learn to spot bad bots & protect your groups
+      </div>
     </div>
 
-    <div class="footer">POWERED BY <b>DA LICCO SAKHILE</b><br>DEV: DALICCO_SAKHILE1 👑</div>
+    <div class="card">
+      <h2>MY <span>PROJECTS</span></h2>
+      <div class="box"><b>DA-LICCO MD BOT</b><br>Public WhatsApp Bot<br><a href="#" onclick="showSection('pairing');return false;" style="color:#60a5fa">PAIR NOW →</a></div>
+      <div class="box"><b>PAIRING SITE</b><br>Get your 8-digit code in seconds<br><a href="#" onclick="showSection('pairing');return false;" style="color:#60a5fa">OPEN PAIRING →</a></div>
+      <div class="box"><b>SAFETY HUB - COMING 31 DEC</b><br>How to spot bad bots & protect your privacy<br><a href="#" onclick="showSection('safety');return false;" style="color:#60a5fa">SEE PREVIEW →</a></div>
+    </div>
+
+    <div class="card">
+      <h2>FOLLOW MY <span>CHANNEL 📢</span></h2>
+      <p class="sub">DA-LICCO MD 🤖<br>GET UPDATES, NEW BOTS & SAFETY TIPS FIRST</p>
+      <a class="btn btn-green" href="https://whatsapp.com/channel/0029VbEGWN1DTkJw4i7ry919" target="_blank">JOIN CHANNEL ON WHATSAPP →</a>
+      <div class="footer">POWERED BY <b>DA LICCO SAKHILE</b><br>DEV: DALICCO_SAKHILE1 👑</div>
+    </div>
   </div>
 
+  <!-- PAIRING - YOUR ORIGINAL CODE, UNTOUCHED -->
+  <div id="sec-pairing" class="hidden">
+    <div class="card">
+      <div class="logo">🤖</div>
+      <h1>DA-LICCO <span>MD</span></h1>
+      <p class="sub">LINK YOUR WHATSAPP WITH PAIRING CODE</p>
+      <div class="badge">● ONLINE • PUBLIC BOT</div>
+      <label>ENTER WHATSAPP NUMBER</label>
+      <div class="input-box">
+        <span>+</span>
+        <input id="number" type="tel" placeholder="27744724609" value="">
+      </div>
+      <button id="btn" onclick="getCode()">GET CODE</button>
+      <div id="result"></div>
+      <div class="steps">
+        <b>HOW TO LINK:</b><br>
+        1. ENTER NUMBER & TAP GET CODE<br>
+        2. COPY THE 8-DIGIT CODE<br>
+        3. WHATSAPP > LINKED DEVICES > LINK WITH PHONE NUMBER<br>
+        4. PASTE CODE QUICKLY - EXPIRES IN 30 SEC
+      </div>
+      <div class="footer">POWERED BY <b>DA LICCO SAKHILE</b><br>DEV: DALICCO_SAKHILE1 👑</div>
+    </div>
+    <a class="btn btn-outline" href="#" onclick="showSection('portfolio');return false;">← BACK TO PORTFOLIO</a>
+  </div>
+
+  <!-- SAFETY HUB -->
+  <div id="sec-safety" class="hidden">
+    <div class="card">
+      <div class="logo">🛡️</div>
+      <h1>SAFETY <span>HUB</span></h1>
+      <p class="sub">COMING BEFORE 31 DECEMBER</p>
+      <div class="badge">🛡️ DA-LICCO SAFETY HUB</div>
+      <p class="sub" style="text-align:left">A WEBSITE THAT TEACHES YOU:<br>✅ HOW TO SPOT A BOT USER<br>✅ WHAT BAD BOTS CAN DO<br>✅ HOW TO PROTECT YOUR GROUPS & WHATSAPP<br>✅ GOOD BOTS VS BAD BOTS</p>
+      <a class="btn btn-green" href="https://whatsapp.com/channel/0029VbEGWN1DTkJw4i7ry919" target="_blank">FOLLOW CHANNEL FOR DROP →</a>
+      <a class="btn btn-outline" href="#" onclick="showSection('portfolio');return false;">← BACK TO PORTFOLIO</a>
+    </div>
+  </div>
+
+</div>
+
 <script>
+function toggleMenu(){
+  document.getElementById('sidemenu').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('show');
+}
+function showSection(name){
+  document.getElementById('sec-portfolio').classList.add('hidden');
+  document.getElementById('sec-pairing').classList.add('hidden');
+  document.getElementById('sec-safety').classList.add('hidden');
+  document.getElementById('sec-'+name).classList.remove('hidden');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
 async function getCode(){
   const num = document.getElementById('number').value.trim();
   const btn = document.getElementById('btn');

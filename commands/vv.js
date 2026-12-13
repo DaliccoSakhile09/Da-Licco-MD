@@ -1,10 +1,9 @@
-// commands/viewonce.js - FULL FIXED VERSION
+// commands/viewonce.js - FIXED + ALIAS vv / vv2
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const { getCurrentFont, applyFont } = require('./menufont');
 const { getCurrentStyle } = require('./menustyle');
 const langManager = require('../language/manager');
 
-// ---- TRANSLATIONS ----
 const translations = {
     'en': {
         title: "VIEW ONCE REVEALER",
@@ -12,40 +11,28 @@ const translations = {
         not_view_once: "This is not a view-once message!",
         reply_prompt: "📸 Reply to a view-once message with .vv",
         revealed: "🔓 Media revealed in this chat",
-        sent_owner: "✅ View-once media sent to owner DM! 🔒",
-        only_owner: "Only the bot owner can see it.",
-        stealth: "🔒 Media revealed stealthily 🎭",
         unsupported: "Unsupported view-once type!",
         image_revealed: "📸 View Once Image Revealed! 🔓",
         video_revealed: "🎥 View Once Video Revealed! 🔓",
         voice_revealed: "🎵 View Once Voice Revealed! 🔓",
-        from: "From",
-        time: "Time",
         powered_by: "Powered by Da Licco-MD",
-        owner_dm_issue: "Owner DM Issue: Make sure the bot is in your contacts!",
-        recovery_failed: "Recovery failed!",
         error: "Error"
     },
-    // ... other languages ...
 };
 
 function getTranslation(langCode, key) {
     return translations[langCode]?.[key] || translations['en'][key] || key;
 }
-
 function buildStyledMessage(styleId, title, contentLines) {
     let menu = `╭──◆「 *${title}* 」◆\n├\n`;
-    for (const line of contentLines) {
-        menu += `├◇ ${line}\n`;
-    }
+    for (const line of contentLines) menu += `├◇ ${line}\n`;
     menu += `├\n╰─┬─★─☆─♪♪─★\n\n╭──◆「 *Da licco-MD* 」◆\n╰───★─☆─♪♪─◆`;
     return menu;
 }
-
 function streamToBuffer(stream) {
     return new Promise((resolve, reject) => {
         const chunks = [];
-        stream.on('data', (chunk) => chunks.push(chunk));
+        stream.on('data', (c) => chunks.push(c));
         stream.on('end', () => resolve(Buffer.concat(chunks)));
         stream.on('error', reject);
     });
@@ -57,77 +44,65 @@ async function viewOnceCommand(sock, chatId, message) {
         const userId = senderId.split('@')[0];
         const userLang = langManager.getUserLanguage(userId);
         const t = (key) => getTranslation(userLang, key);
-
         const fontId = getCurrentFont();
         const styleId = getCurrentStyle();
 
-        // ---- CHECK IF REPLIED TO A MESSAGE ----
-        const quotedMessage = message.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-        
-        if (!quotedMessage) {
-            const content = [
-                '📸 Reply to a view-once message with .vv',
-                '',
-                '*Usage:* .vv',
-                '*Options:*',
-                '  └ .vv       → Reveal in chat',
-                '  └ .vv dm    → Send to owner DM',
-                '  └ .vv silent → Reveal stealthily'
-            ];
+        // FIX: get quoted from ANY message type, not just extendedText
+        const msgContent = message.message || {};
+        const quotedMessage = msgContent.extendedTextMessage?.contextInfo?.quotedMessage
+            || msgContent.imageMessage?.contextInfo?.quotedMessage
+            || msgContent.videoMessage?.contextInfo?.quotedMessage
+            || msgContent.conversation ? msgContent.extendedTextMessage?.contextInfo?.quotedMessage : null;
+
+        // Fallback: also check directly
+        const quoted = quotedMessage || msgContent.extendedTextMessage?.contextInfo?.quotedMessage;
+
+        if (!quoted) {
+            const content = ['📸 Reply to a view-once message with .vv', '', '*Usage:* .vv', '*Also try:* .vv2'];
             let msg = buildStyledMessage(styleId, t('title'), content);
             msg = applyFont(msg, fontId);
             return await sock.sendMessage(chatId, { text: msg }, { quoted: message });
         }
 
-        // ---- FIND VIEW-ONCE CONTENT ----
+        // FIX: unwrap ALL possible view-once paths
         let viewOnceContent = null;
         let foundPath = '';
 
-        // Check all possible paths
-        if (quotedMessage.viewOnceMessageV2) {
-            viewOnceContent = quotedMessage.viewOnceMessageV2;
-            foundPath = 'viewOnceMessageV2';
-        } else if (quotedMessage.viewOnceMessageV2Extension) {
-            viewOnceContent = quotedMessage.viewOnceMessageV2Extension;
-            foundPath = 'viewOnceMessageV2Extension';
-        } else if (quotedMessage.viewOnceMessage) {
-            viewOnceContent = quotedMessage.viewOnceMessage;
-            foundPath = 'viewOnceMessage';
-        } else if (quotedMessage.message?.viewOnceMessageV2) {
-            viewOnceContent = quotedMessage.message.viewOnceMessageV2;
-            foundPath = 'message.viewOnceMessageV2';
-        } else if (quotedMessage.message?.viewOnceMessageV2Extension) {
-            viewOnceContent = quotedMessage.message.viewOnceMessageV2Extension;
-            foundPath = 'message.viewOnceMessageV2Extension';
-        } else if (quotedMessage.message?.viewOnceMessage) {
-            viewOnceContent = quotedMessage.message.viewOnceMessage;
-            foundPath = 'message.viewOnceMessage';
-        } else if (quotedMessage.ephemeralMessage?.message?.viewOnceMessageV2) {
-            viewOnceContent = quotedMessage.ephemeralMessage.message.viewOnceMessageV2;
-            foundPath = 'ephemeralMessage.message.viewOnceMessageV2';
-        } else if (quotedMessage.ephemeralMessage?.message?.viewOnceMessageV2Extension) {
-            viewOnceContent = quotedMessage.ephemeralMessage.message.viewOnceMessageV2Extension;
-            foundPath = 'ephemeralMessage.message.viewOnceMessageV2Extension';
-        } else if (quotedMessage.ephemeralMessage?.message?.viewOnceMessage) {
-            viewOnceContent = quotedMessage.ephemeralMessage.message.viewOnceMessage;
-            foundPath = 'ephemeralMessage.message.viewOnceMessage';
+        const candidates = [
+            quoted.viewOnceMessageV2,
+            quoted.viewOnceMessageV2Extension,
+            quoted.viewOnceMessage,
+            quoted.message?.viewOnceMessageV2,
+            quoted.message?.viewOnceMessageV2Extension,
+            quoted.message?.viewOnceMessage,
+            quoted.ephemeralMessage?.message?.viewOnceMessageV2,
+            quoted.ephemeralMessage?.message?.viewOnceMessageV2Extension,
+            quoted.ephemeralMessage?.message?.viewOnceMessage,
+            // NEW: viewOnce inside ephemeral > viewOnceMessageV2 > message
+            quoted.viewOnceMessageV2?.message,
+            quoted.ephemeralMessage?.message?.viewOnceMessageV2?.message,
+        ];
+
+        for (const c of candidates) {
+            if (c) { viewOnceContent = c; foundPath = 'found'; break; }
         }
 
-        // ---- CHECK FOR viewOnce FLAG ON DIRECT MEDIA ----
+        // Direct media with viewOnce flag
         if (!viewOnceContent) {
-            if (quotedMessage.imageMessage?.viewOnce === true || quotedMessage.imageMessage?.isViewOnce === true) {
-                viewOnceContent = { message: { imageMessage: quotedMessage.imageMessage } };
-                foundPath = 'imageMessage (viewOnce: true)';
-            } else if (quotedMessage.videoMessage?.viewOnce === true || quotedMessage.videoMessage?.isViewOnce === true) {
-                viewOnceContent = { message: { videoMessage: quotedMessage.videoMessage } };
-                foundPath = 'videoMessage (viewOnce: true)';
-            } else if (quotedMessage.audioMessage?.viewOnce === true || quotedMessage.audioMessage?.isViewOnce === true) {
-                viewOnceContent = { message: { audioMessage: quotedMessage.audioMessage } };
-                foundPath = 'audioMessage (viewOnce: true)';
+            if (quoted.imageMessage?.viewOnce === true || quoted.imageMessage?.isViewOnce === true) {
+                viewOnceContent = { message: { imageMessage: quoted.imageMessage } };
+            } else if (quoted.videoMessage?.viewOnce === true || quoted.videoMessage?.isViewOnce === true) {
+                viewOnceContent = { message: { videoMessage: quoted.videoMessage } };
+            } else if (quoted.audioMessage?.viewOnce === true || quoted.audioMessage?.isViewOnce === true) {
+                viewOnceContent = { message: { audioMessage: quoted.audioMessage } };
+            } else if (quoted.message?.imageMessage?.viewOnce) {
+                viewOnceContent = { message: { imageMessage: quoted.message.imageMessage } };
+            } else if (quoted.message?.videoMessage?.viewOnce) {
+                viewOnceContent = { message: { videoMessage: quoted.message.videoMessage } };
             }
         }
 
-        console.log('🔍 FOUND PATH:', foundPath);
+        console.log('🔍 VV FOUND:', !!viewOnceContent, foundPath);
 
         if (!viewOnceContent) {
             const content = ['❌ This is not a view-once message!'];
@@ -136,34 +111,24 @@ async function viewOnceCommand(sock, chatId, message) {
             return await sock.sendMessage(chatId, { text: msg }, { quoted: message });
         }
 
-        // ---- PROCESS VIEW-ONCE MEDIA ----
-        await sock.sendMessage(chatId, { 
-            text: '⏳ ' + t('processing')
-        }, { quoted: message });
+        await sock.sendMessage(chatId, { text: '⏳ ' + t('processing') }, { quoted: message });
 
+        // FIX: viewOnceContent can BE the message itself, or have .message inside
         const mediaMsg = viewOnceContent.message || viewOnceContent;
         let mediaMessage = null;
 
         if (mediaMsg?.imageMessage) {
             const stream = await downloadContentFromMessage(mediaMsg.imageMessage, 'image');
             const buffer = await streamToBuffer(stream);
-            const caption = `${t('image_revealed')}\n\n*${t('powered_by')}*`;
-            mediaMessage = { image: buffer, caption: caption };
+            mediaMessage = { image: buffer, caption: `${t('image_revealed')}\n\n*${t('powered_by')}*` };
         } else if (mediaMsg?.videoMessage) {
             const stream = await downloadContentFromMessage(mediaMsg.videoMessage, 'video');
             const buffer = await streamToBuffer(stream);
-            const caption = `${t('video_revealed')}\n\n*${t('powered_by')}*`;
-            mediaMessage = { video: buffer, caption: caption };
+            mediaMessage = { video: buffer, caption: `${t('video_revealed')}\n\n*${t('powered_by')}*` };
         } else if (mediaMsg?.audioMessage) {
             const stream = await downloadContentFromMessage(mediaMsg.audioMessage, 'audio');
             const buffer = await streamToBuffer(stream);
-            const caption = `${t('voice_revealed')}\n\n*${t('powered_by')}*`;
-            mediaMessage = {
-                audio: buffer,
-                ptt: mediaMsg.audioMessage.ptt === true,
-                mimetype: mediaMsg.audioMessage.mimetype || 'audio/ogg; codecs=opus',
-                caption: caption
-            };
+            mediaMessage = { audio: buffer, ptt: mediaMsg.audioMessage.ptt === true, mimetype: mediaMsg.audioMessage.mimetype || 'audio/ogg; codecs=opus' };
         } else {
             const content = ['❌ ' + t('unsupported')];
             let msg = buildStyledMessage(styleId, t('error'), content);
@@ -172,9 +137,7 @@ async function viewOnceCommand(sock, chatId, message) {
             return;
         }
 
-        // ---- SEND REVEALED MEDIA ----
         await sock.sendMessage(chatId, mediaMessage, { quoted: message });
-
         const content = ['🔓 ' + t('revealed')];
         let msg = buildStyledMessage(styleId, t('title'), content);
         msg = applyFont(msg, fontId);
@@ -182,10 +145,17 @@ async function viewOnceCommand(sock, chatId, message) {
 
     } catch (error) {
         console.error('ViewOnce Error:', error);
-        await sock.sendMessage(chatId, { 
-            text: `❌ Error: ${error.message}`
-        }, { quoted: message });
+        await sock.sendMessage(chatId, { text: `❌ Error: ${error.message}` }, { quoted: message });
     }
 }
 
+// --- ALIAS FIX: This is the important part ---
+// Works with BOTH loaders: if bot uses filename, or uses .commands
+viewOnceCommand.commands = ['vv', 'vv2', 'viewonce', 'view_once'];
+viewOnceCommand.command = 'vv';
+viewOnceCommand.aliases = ['vv', 'vv2', 'viewonce'];
+
 module.exports = viewOnceCommand;
+module.exports.viewOnceCommand = viewOnceCommand;
+module.exports.commands = viewOnceCommand.commands;
+module.exports.aliases = viewOnceCommand.aliases;

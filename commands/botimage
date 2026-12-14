@@ -1,0 +1,9 @@
+async function getBotImage(){
+  try{ return fs.readFileSync(BOT_IMAGE_PATH); }
+  catch{
+    try{
+      const r = await axios.get('https://raw.githubusercontent.com/DaliccoSakhile09/Da-Licco-MD/main/IMG-20261116-WA0069.jpg',{responseType:'arraybuffer',timeout:15000});
+      return Buffer.from(r.data);
+    }catch(e){ return null; }
+  }
+}

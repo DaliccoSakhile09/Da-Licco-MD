@@ -725,7 +725,7 @@ function waitForSocketReady(sock, timeoutMs = 20000) {
       reject(new Error('Socket did not open in time - Render is still waking up, try again'));
     }, timeoutMs);
     const onUpdate = (u) => {
-      if (u.connection === 'connecting' || u.qr) {
+      if (u.connection === 'open' || u.connection === 'connecting' || u.qr) {
         clearTimeout(timer);
         sock.ev.off('connection.update', onUpdate);
         resolve(true);
@@ -740,30 +740,55 @@ app.post('/pair', async (req, res) => {
     let { number } = req.body;
     number = String(number).replace(/[^0-9]/g, '');
     if (!number) return res.json({ error: 'Enter number' });
+    const force = req.body.force === true || req.query.force === '1';
     let sock = sessions.get(number);
     if (sock && (!sock.ws || sock.ws.readyState === 3)) {
       sessions.delete(number);
       sock = null;
     }
     if (!sock) sock = await startBot(number);
-    if (sock.authState.creds.registered) {
+    // FIXED MULTI-SESSION: Only say Already linked if REALLY online (ws open + user id)
+    // If registered=true but ws closed / no user -> it's STUCK, allow fresh pairing code
+    const isReallyOnline = sock.ws && sock.ws.readyState === 1 && sock.user?.id;
+    if (sock.authState.creds.registered && isReallyOnline && !force) {
       return res.json({ success: 'Already linked' });
+    }
+    if (sock.authState.creds.registered && !isReallyOnline && !force) {
+      console.log(`⚠️ ${number} registered=true but NOT online (ws=${sock.ws?.readyState}) - stuck session, will try pairing code anyway. Use /clear/${number} if this fails.`);
     }
     try {
       await waitForSocketReady(sock);
-      await new Promise(r => setTimeout(r, 1000));
+      await new Promise(r => setTimeout(r, 1500));
       const code = await sock.requestPairingCode(number);
       console.log(`Pair code for ${number}: ${code}`);
       return res.json({ code });
     } catch (e) {
       console.log("PAIR ERROR:", e.message);
       if (!sock.ws || sock.ws.readyState === 3) sessions.delete(number);
-      return res.json({ error: e.message });
+      return res.json({ error: e.message + ' | If stuck, open /clear/' + number + ' then pair again' });
     }
   } catch (e) {
     console.log("PAIR FATAL:", e.message);
     return res.json({ error: e.message || 'Server error' });
   }
+});
+
+// FIXED: GET clear for ONE number only - multi-session safe
+app.get('/clear/:number', async (req, res) => {
+  try {
+    let number = String(req.params.number).replace(/[^0-9]/g, '');
+    const sock = sessions.get(number);
+    if (sock) { try { sock.ws?.close(); } catch {} sessions.delete(number); }
+    await fs.remove(path.join(__dirname, 'sessions', number)).catch(()=>{});
+    return res.send('✅ Session cleared for ' + number + ' - Other sessions NOT touched. Now pair again');
+  } catch(e){ return res.send('Error: ' + e.message); }
+});
+
+app.get('/sessions', async (req, res) => {
+  try {
+    const list = [...sessions.keys()].map(n => ({ number: n, ws: sessions.get(n)?.ws?.readyState, user: sessions.get(n)?.user?.id || null, registered: sessions.get(n)?.authState?.creds?.registered || false }));
+    return res.json({ count: list.length, sessions: list });
+  } catch(e){ return res.json({ error: e.message }); }
 });
 
 app.post('/clear', async (req, res) => {
@@ -790,4 +815,4 @@ async function autoStartAll() {
   console.log(`🔄 Auto-starting ${folders.length} session(s):`, folders);
   for (const num of folders) { try { await startBot(num); await new Promise(r => setTimeout(r, 1000)); } catch(e){ console.log(`❌ Failed ${num}:`, e.message); } }
 }
-autoStartAll();
+autoStartAll(); 

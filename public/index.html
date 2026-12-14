@@ -11,7 +11,7 @@
   .topbar{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(7,3,16,.95);display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:2px solid #2a1a5e}
   .top-logo{font-size:18px;letter-spacing:1px}
   .top-logo span{background:linear-gradient(90deg,#3B82F6,#A855F7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-  .menu-btn{width:44px;height:44px;background:linear-gradient(135deg,#2563EB,#A855F7);border:2px solid #fff;border-radius:10px;font-size:22px;color:#fff;cursor:pointer;box-shadow:0 0 20px rgba(168,85,247,.6)}
+  .menu-btn{width:44px;height:44px;background:linear-gradient(135deg,#2563EB,#A855F7);border:2px solid #fff;border-radius:10px;font-size:22px;color:#fff;cursor:pointer;box-shadow:0 0 20px rgba(168,85,247,.6);display:flex;align-items:center;justify-content:center;line-height:1;padding:0;text-align:center}
   /* SIDE MENU */
   .overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;z-index:150}
   .overlay.show{display:block}
@@ -89,26 +89,26 @@
 
     <div class="card">
       <h2>ABOUT <span>ME 👑</span></h2>
-      <p class="sub" style="text-align:left">I'M NOT JUST A USER. I'M A DEVELOPER.<br><br>I BUILD BOTS, SO I KNOW HOW THEY WORK. NOW I TEACH YOU HOW TO STAY SAFE FROM BAD ONES.</p>
+      <p class="sub" style="text-align:left">I'M NOT JUST A USER. I'M A DEVELOPER.<br><br>"I BUILD. I BREAK. I REBUILD BETTER. IF YOU THINK YOUR BOT IS SAFE, YOU HAVEN'T MET MINE YET. I DON'T COPY — I CREATE. I DON'T FOLLOW TRENDS — I SET THEM." 👑🔥</p>
       <div class="box">
         <b>🤖 BOT DEVELOPER</b><br>I build WhatsApp MD bots<br><br>
         <b>🔗 PAIRING SITES</b><br>Easy pairing, no stress<br><br>
+        <b>💜 INK & THOUGHTS - CONFESSIONS</b><br>Anonymous confessions - no name, no number, no one will know 🤫<br><br>
         <b>🛡️ SAFETY HUB</b><br>Learn to spot bad bots & protect your groups
       </div>
     </div>
 
-    <!-- OWNER NUMBER - ADDED -->
+    <!-- OWNER NUMBER - WHATSAPP ONLY, NO CALL, NO SQUAD -->
     <div class="card">
       <h2>CONTACT <span>OWNER 👑</span></h2>
-      <p class="sub">CHAT TO DA-LICCO DIRECT - NO MIDDLEMAN</p>
+      <p class="sub">CHAT TO DA-LICCO DIRECT - WHATSAPP ONLY</p>
       <div class="box">
         <b>👑 OWNER:</b> DA LICCO SAKHILE<br>
         <b>🆔 TAG:</b> dalicco_sakhile1<br>
-        <b>📱 NUMBER:</b> +27786436908<br>
-        <b>🛡️ SQUAD:</b> G4S
+        <b>📱 WHATSAPP:</b> +27786436908<br>
+        <span style="color:#facc15;font-size:12px">⚠️ WHATSAPP ONLY - NO CALLS</span>
       </div>
       <a class="btn btn-green" href="https://wa.me/27786436908" target="_blank" style="margin-top:16px">💬 CHAT OWNER ON WHATSAPP →</a>
-      <a class="btn btn-outline" href="tel:+27786436908">📞 CALL +27786436908</a>
     </div>
 
     <div class="card">
@@ -140,13 +140,16 @@
         <input id="number" type="tel" placeholder="27744724609" value="">
       </div>
       <button id="btn" onclick="getCode()">GET CODE</button>
+      <button id="btn-clear" onclick="clearAndPair()" style="background:linear-gradient(90deg,#dc2626,#ef4444);margin-top:10px">🗑️ CLEAR & RE-PAIR (IF STUCK)</button>
       <div id="result"></div>
       <div class="steps">
         <b>HOW TO LINK:</b><br>
         1. ENTER NUMBER & TAP GET CODE<br>
         2. COPY THE 8-DIGIT CODE<br>
         3. WHATSAPP > LINKED DEVICES > LINK WITH PHONE NUMBER<br>
-        4. PASTE CODE QUICKLY - EXPIRES IN 30 SEC
+        4. PASTE CODE QUICKLY - EXPIRES IN 30 SEC<br><br>
+        <b>IF IT SAYS ALREADY LINKED / COULDN'T LINK:</b><br>
+        TAP 🗑️ CLEAR & RE-PAIR - IT WILL CLEAR THAT NUMBER ONLY & GET YOU A NEW CODE. OTHER BOTS STAY SAFE.
       </div>
       <div class="footer">POWERED BY <b>DA LICCO SAKHILE</b><br>DEV: DALICCO_SAKHILE1 👑</div>
     </div>
@@ -180,6 +183,18 @@ function showSection(name){
   document.getElementById('sec-'+name).classList.remove('hidden');
   window.scrollTo({top:0,behavior:'smooth'});
 }
+async function clearAndPair(){
+  const num = document.getElementById('number').value.trim();
+  const resDiv = document.getElementById('result');
+  if(!num){ resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">ENTER YOUR NUMBER FIRST</p>'; return; }
+  resDiv.innerHTML='<p style="color:#facc15;font-weight:900">CLEARING STUCK SESSION FOR '+num+'... PLEASE WAIT</p>';
+  try{
+    await fetch('/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})});
+    await new Promise(r=>setTimeout(r,1500));
+    resDiv.innerHTML='<p style="color:#4ade80;font-weight:900">✅ CLEARED! NOW GETTING NEW CODE...</p>';
+    await getCode();
+  }catch(e){ resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">CLEAR FAILED, TRY AGAIN</p>'; }
+}
 async function getCode(){
   const num = document.getElementById('number').value.trim();
   const btn = document.getElementById('btn');
@@ -193,7 +208,7 @@ async function getCode(){
     if(d.code){
       resDiv.innerHTML='<div class="code">'+d.code+'</div><p class="hint">COPY THIS CODE NOW!<br>WHATSAPP > LINKED DEVICES > LINK WITH PHONE NUMBER</p>';
     } else if(d.success){
-      resDiv.innerHTML='<p style="color:#60a5fa;font-weight:900">'+d.success+'</p>';
+      resDiv.innerHTML='<p style="color:#60a5fa;font-weight:900">'+d.success+'</p><p class="hint">If this number is actually NOT linked, tap 🗑️ CLEAR & RE-PAIR below.</p>';
     } else {
       resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">'+(d.error||'FAILED, TRY AGAIN')+'</p>';
     }
@@ -202,4 +217,4 @@ async function getCode(){
 }
 </script>
 </body>
- </html> 
+         </html> 

@@ -202,10 +202,8 @@ async function startBot(number) {
       console.log(`✅ ${number} ONLINE | antilink:${settings.antilink} antidelete:${settings.antidelete} antistatus:${settings.antistatus} antigcban:${settings.antigcban}`);
       setTimeout(async () => {
         try {
-          const rawId = sock.user?.id || '';
-          const botNumber = rawId.split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
-          const realBotJid = botNumber + '@s.whatsapp.net';
-          console.log('📤 Sending connect msg to BOT SELF ONLY:', realBotJid, 'raw:', rawId);
+          const realBotJid = sock.user?.id?.split(':')[0] + '@s.whatsapp.net';
+          console.log('📤 Sending connect msg to BOT ONLY:', realBotJid);
           const caption = `╭━━━━━━━━━━━━━━━━╮
 ┃  ✅ 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃 𝐂𝐎𝐍𝐍𝐄𝐂𝐓𝐄𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
@@ -235,9 +233,9 @@ No delays. No excuses. We build. 👑
             console.log('⚠️ Bot image NOT found:', e.message, '- sending text only');
             msgContent = { text: caption };
           }
-          await sock.sendMessage(realBotJid, msgContent).then(() => console.log('✅ Connect msg sent to BOT SELF ONLY')).catch(e => console.log('❌ Failed to BOT SELF:', e.message));
+          await sock.sendMessage(realBotJid, msgContent).then(() => console.log('✅ Connect msg sent to BOT ONLY')).catch(e => console.log('❌ Failed to BOT:', e.message));
         } catch(e){ console.log('Connect msg failed:', e.message); }
-      }, 5000);
+      }, 3000);
     }
     if (connection === 'close') {
       const statusCode = lastDisconnect?.error?.output?.statusCode;
@@ -596,6 +594,7 @@ No delays. No excuses. We build. 👑
         }
         continue;
       }
+      // ===== KING MOVE: TYPO CORRECTION =====
       const knownInIndex = ['menu','ping','alive','uptime','repo','sc','script','source','owner','botimage','botpic','botimg','antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban','resetwarn','unwarn','delstatus','tagall','kick','sticker','google','search','g','imagine','draw','img','fb','facebook','ig','insta','instagram','tt','tiktok','ephoto','ephoto1','mode','ai','gpt','ask','chat','heist','rob','steal','balance','bal','coins','money','daily','haul','taxi','slots','slot','myid'];
       if (!commands.has(cmd) && !knownInIndex.includes(cmd)) {
         const allCmds = [...new Set([...commands.keys(), ...knownInIndex])];
@@ -618,6 +617,7 @@ No delays. No excuses. We build. 👑
         }
         continue;
       }
+      // ===== END KING MOVE =====
       const plugin = commands.get(cmd);
       if (plugin) {
         try { await plugin.execute({ sock, from, m, reply, args, arg, command: cmd, body: text, OWNER, isOwner, isSudo, downloadContentFromMessage, commands, MENU, settings }); } catch(e){ console.log('Plugin error', cmd, e.message); await reply('Error: ' + e.message).catch(()=>{}); }

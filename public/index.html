@@ -7,12 +7,10 @@
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:'Arial Black',Arial,Helvetica,sans-serif}
   body{background:#070310;min-height:100vh;color:#fff;padding:20px;padding-top:70px}
-  /* TOP BAR */
   .topbar{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(7,3,16,.95);display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:2px solid #2a1a5e}
   .top-logo{font-size:18px;letter-spacing:1px}
   .top-logo span{background:linear-gradient(90deg,#3B82F6,#A855F7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
   .menu-btn{width:44px;height:44px;background:linear-gradient(135deg,#2563EB,#A855F7);border:2px solid #fff;border-radius:10px;font-size:22px;color:#fff;cursor:pointer;box-shadow:0 0 20px rgba(168,85,247,.6);display:flex;align-items:center;justify-content:center;line-height:1;padding:0;text-align:center}
-  /* SIDE MENU */
   .overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;z-index:150}
   .overlay.show{display:block}
   .sidemenu{position:fixed;top:0;right:-280px;width:260px;height:100%;background:#0f0a24;border-left:2px solid #2a1a5e;z-index:200;transition:.3s;padding:20px}
@@ -22,7 +20,6 @@
   .sidemenu a{display:block;background:#1e1b4b;border:2px solid #312e81;color:#fff;text-decoration:none;padding:13px 12px;border-radius:12px;margin-bottom:10px;font-size:14px}
   .sidemenu a:hover{border-color:#A855F7}
   .close-btn{width:100%;background:#1e1b4b;border:2px solid #4338ca;color:#fff;padding:12px;border-radius:12px;margin-top:10px;cursor:pointer;font-size:14px}
-  /* LAYOUT */
   .wrap{max-width:430px;margin:0 auto}
   .card{background:#0f0a24;width:100%;border-radius:20px;padding:30px 24px;text-align:center;border:2px solid #2a1a5e;box-shadow:0 0 40px rgba(124,58,237,.4),0 10px 40px rgba(0,0,0,.6);margin-bottom:20px}
   .logo{width:95px;height:95px;background:linear-gradient(135deg,#2563EB,#A855F7);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:44px;margin:0 auto 14px;box-shadow:0 0 30px rgba(168,85,247,.7);border:3px solid #fff}
@@ -52,9 +49,25 @@
   .box{text-align:left;background:#1e1b4b;border:2px solid #312e81;border-radius:12px;padding:15px;margin-top:14px;font-size:13px;line-height:1.8;color:#c7d2fe;font-weight:700}
   .box b{color:#fff}
   .hidden{display:none}
+  #xmasPopup{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at top,#6d28d9,#070310 65%,#000);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:16px}
+  .xmasBox{position:relative;z-index:2;background:linear-gradient(135deg,#0f0a24,#1e1b4b);color:#fff;text-align:center;padding:40px 25px;border-radius:20px;max-width:90%;border:3px solid #A855F7;box-shadow:0 0 25px #A855F7,0 0 60px #2563EB;animation:pulse 1.2s infinite alternate}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.03)}}
+  .xmasBox h1{margin:0 0 15px;font-size:36px;background:linear-gradient(90deg,#3B82F6,#A855F7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .xmasBox p{font-size:18px;line-height:1.6;color:#c7d2fe;font-weight:700}
+  .xmasBox button{margin-top:22px;background:linear-gradient(90deg,#2563EB,#9333EA);color:#fff;border:2px solid #fff;padding:16px 28px;border-radius:30px;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 0 25px #A855F7;width:auto}
+  .ice{position:absolute;top:-20px;color:#e9d5ff;pointer-events:none;animation:fall linear forwards;text-shadow:0 0 8px #A855F7;z-index:1}
+  @keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
 </style>
 </head>
 <body>
+
+<div id="xmasPopup">
+  <div class="xmasBox">
+    <h1>🎄 Merry Christmas</h1>
+    <p>Thank you for supporting Da-Licco MD this year.<br>Wishing you a joyful Christmas and a successful New Year. ✨</p>
+    <button onclick="document.getElementById('xmasPopup').remove()">Continue to Portfolio →</button>
+  </div>
+</div>
 
 <div class="topbar">
   <div class="top-logo">DA-LICCO <span>MD 👑</span></div>
@@ -73,8 +86,6 @@
 </div>
 
 <div class="wrap">
-
-  <!-- PORTFOLIO -->
   <div id="sec-portfolio">
     <div class="card">
       <div class="logo">🤖</div>
@@ -98,7 +109,6 @@
       </div>
     </div>
 
-    <!-- OWNER NUMBER - WHATSAPP ONLY, NO CALL, NO SQUAD -->
     <div class="card">
       <h2>CONTACT <span>OWNER 👑</span></h2>
       <p class="sub">CHAT TO DA-LICCO DIRECT - WHATSAPP ONLY</p>
@@ -127,7 +137,6 @@
     </div>
   </div>
 
-  <!-- PAIRING -->
   <div id="sec-pairing" class="hidden">
     <div class="card">
       <div class="logo">🤖</div>
@@ -135,28 +144,16 @@
       <p class="sub">LINK YOUR WHATSAPP WITH PAIRING CODE</p>
       <div class="badge">● ONLINE • PUBLIC BOT</div>
       <label>ENTER WHATSAPP NUMBER</label>
-      <div class="input-box">
-        <span>+</span>
-        <input id="number" type="tel" placeholder="27744724609" value="">
-      </div>
+      <div class="input-box"><span>+</span><input id="number" type="tel" placeholder="27744724609" value=""></div>
       <button id="btn" onclick="getCode()">GET CODE</button>
       <button id="btn-clear" onclick="clearAndPair()" style="background:linear-gradient(90deg,#dc2626,#ef4444);margin-top:10px">🗑️ CLEAR & RE-PAIR (IF STUCK)</button>
       <div id="result"></div>
-      <div class="steps">
-        <b>HOW TO LINK:</b><br>
-        1. ENTER NUMBER & TAP GET CODE<br>
-        2. COPY THE 8-DIGIT CODE<br>
-        3. WHATSAPP > LINKED DEVICES > LINK WITH PHONE NUMBER<br>
-        4. PASTE CODE QUICKLY - EXPIRES IN 30 SEC<br><br>
-        <b>IF IT SAYS ALREADY LINKED / COULDN'T LINK:</b><br>
-        TAP 🗑️ CLEAR & RE-PAIR - IT WILL CLEAR THAT NUMBER ONLY & GET YOU A NEW CODE. OTHER BOTS STAY SAFE.
-      </div>
+      <div class="steps"><b>HOW TO LINK:</b><br>1. ENTER NUMBER & TAP GET CODE<br>2. COPY THE 8-DIGIT CODE<br>3. WHATSAPP > LINKED DEVICES > LINK WITH PHONE NUMBER<br>4. PASTE CODE QUICKLY - EXPIRES IN 30 SEC<br><br><b>IF IT SAYS ALREADY LINKED / COULDN'T LINK:</b><br>TAP 🗑️ CLEAR & RE-PAIR - IT WILL CLEAR THAT NUMBER ONLY & GET YOU A NEW CODE. OTHER BOTS STAY SAFE.</div>
       <div class="footer">POWERED BY <b>DA LICCO SAKHILE</b><br>DEV: DALICCO_SAKHILE1 👑</div>
     </div>
     <a class="btn btn-outline" href="#" onclick="showSection('portfolio');return false;">← BACK TO PORTFOLIO</a>
   </div>
 
-  <!-- SAFETY HUB - FULL BUILT -->
   <div id="sec-safety" class="hidden">
     <div class="card">
       <div class="logo">🛡️</div>
@@ -165,53 +162,24 @@
       <div class="badge">🛡️ LIVE NOW • FREE • NO SIGNUP</div>
       <a class="btn btn-green" href="https://whatsapp.com/channel/0029VbEGWN1DTkJw4i7ry919" target="_blank">FOLLOW FOR SAFETY TIPS →</a>
     </div>
-
     <div class="card">
       <h2>👀 HOW TO <span>SPOT A BOT USER</span></h2>
       <p class="sub" style="text-align:left">If you see 2+ of these, it's probably a bot:</p>
-      <div class="box">
-        <b>1. REPLIES TOO FAST, 24/7</b><br>Human sleeps. Bot doesn't. Replies in 1 sec at 3AM? Bot.<br><br>
-        <b>2. SAME MESSAGE TO EVERYONE</b><br>Copy-paste replies, no real convo. Ask it something weird — it ignores you.<br><br>
-        <b>3. LINK IN EVERY MESSAGE</b><br>"Click here to win" "Join this group" "Free data" = TRAP.<br><br>
-        <b>4. NO PROFILE PIC / FAKE PIC</b><br>Stolen pic, no status, number just created this week.<br><br>
-        <b>5. ASKS FOR CODE / PIN</b><br>🚨 NEVER share WhatsApp code, OTP, or PIN. Real bot NEVER asks for that.
-      </div>
-      <div class="box" style="border-color:#ef4444">
-        <b style="color:#fca5a5">🚨 GOLDEN RULE:</b><br>NO REAL BOT WILL EVER ASK FOR YOUR WHATSAPP CODE, BANK PIN, OR OTP. IF IT ASKS, BLOCK + REPORT.
-      </div>
+      <div class="box"><b>1. REPLIES TOO FAST, 24/7</b><br>Human sleeps. Bot doesn't. Replies in 1 sec at 3AM? Bot.<br><br><b>2. SAME MESSAGE TO EVERYONE</b><br>Copy-paste replies, no real convo. Ask it something weird — it ignores you.<br><br><b>3. LINK IN EVERY MESSAGE</b><br>"Click here to win" "Join this group" "Free data" = TRAP.<br><br><b>4. NO PROFILE PIC / FAKE PIC</b><br>Stolen pic, no status, number just created this week.<br><br><b>5. ASKS FOR CODE / PIN</b><br>🚨 NEVER share WhatsApp code, OTP, or PIN. Real bot NEVER asks for that.</div>
+      <div class="box" style="border-color:#ef4444"><b style="color:#fca5a5">🚨 GOLDEN RULE:</b><br>NO REAL BOT WILL EVER ASK FOR YOUR WHATSAPP CODE, BANK PIN, OR OTP. IF IT ASKS, BLOCK + REPORT.</div>
     </div>
-
     <div class="card">
       <h2>😈 WHAT <span>BAD BOTS CAN DO</span></h2>
-      <div class="box">
-        <b>📥 STEAL YOUR INFO</b><br>Fake "pairing" sites that steal your WhatsApp session.<br><br>
-        <b>👥 HIJACK YOUR GROUPS</b><br>Bot joins, kicks everyone, makes itself admin, closes group.<br><br>
-        <b>💸 SCAM YOUR CONTACTS</b><br>Uses your account to send "send me money" to your friends.<br><br>
-        <b>💥 CRASH YOUR WHATSAPP</b><br>Sends huge messages / invisible characters to freeze your phone.<br><br>
-        <b>👀 SPY ON STATUS</b><br>Some bots save your status / view-once without you knowing.
-      </div>
+      <div class="box"><b>📥 STEAL YOUR INFO</b><br>Fake "pairing" sites that steal your WhatsApp session.<br><br><b>👥 HIJACK YOUR GROUPS</b><br>Bot joins, kicks everyone, makes itself admin, closes group.<br><br><b>💸 SCAM YOUR CONTACTS</b><br>Uses your account to send "send me money" to your friends.<br><br><b>💥 CRASH YOUR WHATSAPP</b><br>Sends huge messages / invisible characters to freeze your phone.<br><br><b>👀 SPY ON STATUS</b><br>Some bots save your status / view-once without you knowing.</div>
     </div>
-
     <div class="card">
       <h2>🛡️ HOW TO <span>PROTECT YOURSELF</span></h2>
-      <div class="box">
-        <b>1. TURN ON 2-STEP VERIFICATION</b><br>WhatsApp > Settings > Account > Two-step verification > ON. This saves you.<br><br>
-        <b>2. NEVER SHARE PAIRING CODE</b><br>8-digit code = keys to your WhatsApp. Only enter it YOURSELF on YOUR phone.<br><br>
-        <b>3. CHECK LINKED DEVICES WEEKLY</b><br>Settings > Linked Devices > If you see device you don't know → Log out.<br><br>
-        <b>4. DON'T ADD UNKNOWN BOTS TO GROUPS</b><br>Only add bots from devs you trust. Ask owner first.<br><br>
-        <b>5. MAKE A TRUSTED ADMIN ONLY</b><br>Don't make everyone admin. Bot can't kick if it's not admin.<br><br>
-        <b>6. USE DA-LICCO MD PROTECTION</b><br>.antilink on, .antigcban on, .anticrash on — bot protects group for you.
-      </div>
+      <div class="box"><b>1. TURN ON 2-STEP VERIFICATION</b><br>WhatsApp > Settings > Account > Two-step verification > ON. This saves you.<br><br><b>2. NEVER SHARE PAIRING CODE</b><br>8-digit code = keys to your WhatsApp. Only enter it YOURSELF on YOUR phone.<br><br><b>3. CHECK LINKED DEVICES WEEKLY</b><br>Settings > Linked Devices > If you see device you don't know → Log out.<br><br><b>4. DON'T ADD UNKNOWN BOTS TO GROUPS</b><br>Only add bots from devs you trust. Ask owner first.<br><br><b>5. MAKE A TRUSTED ADMIN ONLY</b><br>Don't make everyone admin. Bot can't kick if it's not admin.<br><br><b>6. USE DA-LICCO MD PROTECTION</b><br>.antilink on, .antigcban on, .anticrash on — bot protects group for you.</div>
     </div>
-
     <div class="card">
       <h2>✅ GOOD BOTS <span>VS ❌ BAD BOTS</span></h2>
-      <div class="box">
-        <b style="color:#4ade80">✅ GOOD BOT (Like DA-LICCO MD)</b><br>• Open menu, shows owner<br>• Never asks for code / PIN<br>• Has channel + real dev<br>• You can .owner to see who made it<br><br>
-        <b style="color:#f87171">❌ BAD BOT</b><br>• Hides owner, no channel<br>• Asks for OTP / code<br>• Sends links non-stop<br>• Kicks people for no reason<br>• No way to contact dev
-      </div>
+      <div class="box"><b style="color:#4ade80">✅ GOOD BOT (Like DA-LICCO MD)</b><br>• Open menu, shows owner<br>• Never asks for code / PIN<br>• Has channel + real dev<br>• You can .owner to see who made it<br><br><b style="color:#f87171">❌ BAD BOT</b><br>• Hides owner, no channel<br>• Asks for OTP / code<br>• Sends links non-stop<br>• Kicks people for no reason<br>• No way to contact dev</div>
     </div>
-
     <div class="card">
       <h2>☑️ SAFETY <span>CHECKLIST</span></h2>
       <p class="sub">Tick what you did — aim for 5/5</p>
@@ -224,7 +192,6 @@
       </div>
       <div id="safetyScore" style="font-size:18px;font-weight:900;color:#facc15;margin-top:12px">Score: 0/5 — Start ticking 👆</div>
     </div>
-
     <div class="card">
       <h2>🧠 QUICK <span>QUIZ</span></h2>
       <p class="sub">A bot asks for your WhatsApp 8-digit code. What do you do?</p>
@@ -232,83 +199,34 @@
       <button onclick="quizAnswer(false)" style="background:#1e1b4b;border:2px solid #4338ca;box-shadow:none">B) SEND IT, IT'S SAFE</button>
       <div id="quizResult" style="margin-top:12px;font-weight:900"></div>
     </div>
-
     <div class="card">
       <h2>🚨 GOT <span>SCAMMED?</span></h2>
       <p class="sub">Do this NOW:</p>
-      <div class="box">
-        1. Log out all Linked Devices<br>
-        2. Turn ON 2-Step Verification<br>
-        3. Tell your contacts "Don't send money, I was hacked"<br>
-        4. Report the number in WhatsApp<br>
-        5. Chat Da Licco for help
-      </div>
+      <div class="box">1. Log out all Linked Devices<br>2. Turn ON 2-Step Verification<br>3. Tell your contacts "Don't send money, I was hacked"<br>4. Report the number in WhatsApp<br>5. Chat Da Licco for help</div>
       <a class="btn btn-green" href="https://wa.me/27786436908" target="_blank">💬 CHAT DA LICCO FOR HELP →</a>
       <a class="btn btn-outline" href="#" onclick="showSection('portfolio');return false;">← BACK TO PORTFOLIO</a>
     </div>
   </div>
-
 </div>
 
 <script>
-function toggleMenu(){
-  document.getElementById('sidemenu').classList.toggle('open');
-  document.getElementById('overlay').classList.toggle('show');
-}
-function showSection(name){
-  document.getElementById('sec-portfolio').classList.add('hidden');
-  document.getElementById('sec-pairing').classList.add('hidden');
-  document.getElementById('sec-safety').classList.add('hidden');
-  document.getElementById('sec-'+name).classList.remove('hidden');
-  window.scrollTo({top:0,behavior:'smooth'});
-}
-function updateSafetyScore(){
-  const boxes = document.querySelectorAll('#checklist input[type="checkbox"]:checked').length;
-  const el = document.getElementById('safetyScore');
-  if(!el) return;
-  if(boxes===5) el.innerHTML='Score: 5/5 — YOU ARE SAFE 👑🛡️';
-  else if(boxes>=3) el.innerHTML='Score: '+boxes+'/5 — Good, finish it 💪';
-  else el.innerHTML='Score: '+boxes+'/5 — Start ticking 👆';
-  el.style.color = boxes===5 ? '#4ade80' : '#facc15';
-}
-function quizAnswer(correct){
-  const el = document.getElementById('quizResult');
-  if(correct) el.innerHTML='✅ CORRECT! Never share your code. You are smart 👑';
-  else el.innerHTML='❌ WRONG! Never send code to anyone. Block + Report.';
-  el.style.color = correct ? '#4ade80' : '#ef4444';
-}
-async function clearAndPair(){
-  const num = document.getElementById('number').value.trim();
-  const resDiv = document.getElementById('result');
-  if(!num){ resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">ENTER YOUR NUMBER FIRST</p>'; return; }
-  resDiv.innerHTML='<p style="color:#facc15;font-weight:900">CLEARING STUCK SESSION FOR '+num+'... PLEASE WAIT</p>';
-  try{
-    await fetch('/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})});
-    await new Promise(r=>setTimeout(r,1500));
-    resDiv.innerHTML='<p style="color:#4ade80;font-weight:900">✅ CLEARED! NOW GETTING NEW CODE...</p>';
-    await getCode();
-  }catch(e){ resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">CLEAR FAILED, TRY AGAIN</p>'; }
-}
-async function getCode(){
-  const num = document.getElementById('number').value.trim();
-  const btn = document.getElementById('btn');
-  const resDiv = document.getElementById('result');
-  if(!num){ resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">ENTER YOUR NUMBER FIRST</p>'; return; }
-  btn.innerText='GENERATING...'; btn.disabled=true;
-  resDiv.innerHTML='<p style="color:#a5b4fc;font-weight:900">PLEASE WAIT...</p>';
-  try{
-    const r = await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})});
-    const d = await r.json();
-    if(d.code){
-      resDiv.innerHTML='<div class="code">'+d.code+'</div><p class="hint">COPY THIS CODE NOW!<br>WHATSAPP > LINKED DEVICES > LINK WITH PHONE NUMBER</p>';
-    } else if(d.success){
-      resDiv.innerHTML='<p style="color:#60a5fa;font-weight:900">'+d.success+'</p><p class="hint">If this number is actually NOT linked, tap 🗑️ CLEAR & RE-PAIR below.</p>';
-    } else {
-      resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">'+(d.error||'FAILED, TRY AGAIN')+'</p>';
-    }
-  }catch(e){ resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">CONNECTION ERROR, TRY AGAIN</p>'; }
-  btn.innerText='GET CODE'; btn.disabled=false;
-}
+let iceTimer=setInterval(()=>{
+ let p=document.getElementById('xmasPopup');
+ if(!p){clearInterval(iceTimer);return}
+ let s=document.createElement('div');
+ s.className='ice'; s.textContent='❄';
+ s.style.left=Math.random()*100+'%';
+ s.style.fontSize=(12+Math.random()*28)+'px';
+ s.style.animationDuration=(2+Math.random()*3)+'s';
+ p.appendChild(s);
+ setTimeout(()=>s.remove(),5000);
+},80);
+function toggleMenu(){document.getElementById('sidemenu').classList.toggle('open');document.getElementById('overlay').classList.toggle('show');}
+function showSection(name){document.getElementById('sec-portfolio').classList.add('hidden');document.getElementById('sec-pairing').classList.add('hidden');document.getElementById('sec-safety').classList.add('hidden');document.getElementById('sec-'+name).classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'});}
+function updateSafetyScore(){const boxes=document.querySelectorAll('#checklist input[type="checkbox"]:checked').length;const el=document.getElementById('safetyScore');if(!el)return;if(boxes===5)el.innerHTML='Score: 5/5 — YOU ARE SAFE 👑🛡️';else if(boxes>=3)el.innerHTML='Score: '+boxes+'/5 — Good, finish it 💪';else el.innerHTML='Score: '+boxes+'/5 — Start ticking 👆';el.style.color=boxes===5?'#4ade80':'#facc15';}
+function quizAnswer(correct){const el=document.getElementById('quizResult');if(correct)el.innerHTML='✅ CORRECT! Never share your code. You are smart 👑';else el.innerHTML='❌ WRONG! Never send code to anyone. Block + Report.';el.style.color=correct?'#4ade80':'#ef4444';}
+async function clearAndPair(){const num=document.getElementById('number').value.trim();const resDiv=document.getElementById('result');if(!num){resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">ENTER YOUR NUMBER FIRST</p>';return;}resDiv.innerHTML='<p style="color:#facc15;font-weight:900">CLEARING STUCK SESSION FOR '+num+'... PLEASE WAIT</p>';try{await fetch('/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})});await new Promise(r=>setTimeout(r,1500));resDiv.innerHTML='<p style="color:#4ade80;font-weight:900">✅ CLEARED! NOW GETTING NEW CODE...</p>';await getCode();}catch(e){resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">CLEAR FAILED, TRY AGAIN</p>';}}
+async function getCode(){const num=document.getElementById('number').value.trim();const btn=document.getElementById('btn');const resDiv=document.getElementById('result');if(!num){resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">ENTER YOUR NUMBER FIRST</p>';return;}btn.innerText='GENERATING...';btn.disabled=true;resDiv.innerHTML='<p style="color:#a5b4fc;font-weight:900">PLEASE WAIT...</p>';try{const r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})});const d=await r.json();if(d.code){resDiv.innerHTML='<div class="code">'+d.code+'</div><p class="hint">COPY THIS CODE NOW!<br>WHATSAPP > LINKED DEVICES > LINK WITH PHONE NUMBER</p>';}else if(d.success){resDiv.innerHTML='<p style="color:#60a5fa;font-weight:900">'+d.success+'</p><p class="hint">If this number is actually NOT linked, tap 🗑️ CLEAR & RE-PAIR below.</p>';}else{resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">'+(d.error||'FAILED, TRY AGAIN')+'</p>';}}catch(e){resDiv.innerHTML='<p style="color:#ff5c5c;font-weight:900">CONNECTION ERROR, TRY AGAIN</p>';}btn.innerText='GET CODE';btn.disabled=false;}
 </script>
 </body>
- </html> 
+</html> 

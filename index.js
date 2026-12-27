@@ -234,7 +234,19 @@ No delays. No excuses. We build. 👑
             console.log('⚠️ Bot image NOT found:', e.message, '- sending text only');
             msgContent = { text: caption };
           }
-          await sock.sendMessage(realBotJid, msgContent).then(() => console.log('✅ Connect msg sent to BOT ONLY')).catch(e => console.log('❌ Failed to BOT:', e.message));
+          try {
+            await sock.sendMessage(realBotJid, msgContent);
+            console.log('✅ Connect msg sent to BOT ONLY');
+          } catch(e) {
+            console.log('❌ Image failed:', e.message, '- trying text');
+            try {
+              await sock.sendMessage(realBotJid, { text: caption });
+              console.log('✅ Connect TEXT sent');
+            } catch(e2) {
+              console.log('❌ Text failed:', e2.message, '- trying sock.user.id', sock.user?.id);
+              await sock.sendMessage(sock.user.id, { text: caption }).then(() => console.log('✅ Sent via sock.user.id')).catch(e3 => console.log('❌ All failed:', e3.message));
+            }
+          }
         } catch(e){ console.log('Connect msg failed:', e.message); }
       }, 3000);
     }

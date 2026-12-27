@@ -203,7 +203,7 @@ async function startBot(number) {
       console.log(`✅ ${number} ONLINE | antilink:${settings.antilink} antidelete:${settings.antidelete} antistatus:${settings.antistatus} antigcban:${settings.antigcban}`);
       setTimeout(async () => {
         try {
-          const realBotJid = sock.user?.id?.split(':')[0] + '@s.whatsapp.net';
+          const realBotJid = number + '@s.whatsapp.net';
           console.log('📤 Sending connect msg to BOT ONLY:', realBotJid);
           const caption = `╭━━━━━━━━━━━━━━━━╮
 ┃  ✅ 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃 𝐂𝐎𝐍𝐍𝐄𝐂𝐓𝐄𝐃  ┃

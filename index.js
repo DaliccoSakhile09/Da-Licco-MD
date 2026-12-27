@@ -1,3 +1,4 @@
+if (!global.crypto) global.crypto = require('crypto').webcrypto;
 const express = require('express');
 const fs = require('fs-extra');
 const path = require('path');

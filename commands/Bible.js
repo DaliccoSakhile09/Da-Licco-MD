@@ -2,7 +2,7 @@ const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 
-// ===== KING MOVE: OFFLINE BIBLE - 30 VERSES, WORKS WITH NO INTERNET =====
+// ===== OFFLINE BIBLE - 30 VERSES, WORKS WITH NO INTERNET =====
 const OFFLINE_VERSES = [
   { ref: 'John 3:16', text: 'For God so loved the world that he gave his one and only Son, that whoever believes in him shall not perish but have eternal life.' },
   { ref: 'Psalm 23:1', text: 'The Lord is my shepherd, I lack nothing.' },
@@ -33,79 +33,158 @@ const OFFLINE_VERSES = [
   { ref: 'Lamentations 3:22-23', text: 'Because of the Lord’s great love we are not consumed, for his compassions never fail. They are new every morning; great is your faithfulness.' },
   { ref: 'Ephesians 2:8', text: 'For it is by grace you have been saved, through faith - and this is not from yourselves, it is the gift of God.' },
   { ref: 'Psalm 91:1', text: 'Whoever dwells in the shelter of the Most High will rest in the shadow of the Almighty.' },
-  { ref: 'Micah 6:8', text: 'Act justly and love mercy and walk humbly with your God.' },
+  { ref: 'Micah 6:8', text: 'Act justly and love mercy and walk humbly with your God.' }
 ];
+
+// Book order = bolls.life book number (Genesis = 1, John = 43, Revelation = 66)
+const BOOKS = [
+  'genesis', 'exodus', 'leviticus', 'numbers', 'deuteronomy', 'joshua',
+  'judges', 'ruth', '1 samuel', '2 samuel', '1 kings', '2 kings',
+  '1 chronicles', '2 chronicles', 'ezra', 'nehemiah', 'esther', 'job',
+  'psalm', 'proverbs', 'ecclesiastes', 'song of solomon', 'isaiah',
+  'jeremiah', 'lamentations', 'ezekiel', 'daniel', 'hosea', 'joel',
+  'amos', 'obadiah', 'jonah', 'micah', 'nahum', 'habakkuk', 'zephaniah',
+  'haggai', 'zechariah', 'malachi', 'matthew', 'mark', 'luke', 'john',
+  'acts', 'romans', '1 corinthians', '2 corinthians', 'galatians',
+  'ephesians', 'philippians', 'colossians', '1 thessalonians',
+  '2 thessalonians', '1 timothy', '2 timothy', 'titus', 'philemon',
+  'hebrews', 'james', '1 peter', '2 peter', '1 john', '2 john', '3 john',
+  'jude', 'revelation'
+];
+
+const BOOK_ALIASES = {
+  psalms: 'psalm', ps: 'psalm', psa: 'psalm',
+  song: 'song of solomon', songs: 'song of solomon',
+  rev: 'revelation', gen: 'genesis', ex: 'exodus',
+  matt: 'matthew', jn: 'john', rom: 'romans',
+  prov: 'proverbs', isa: 'isaiah', jer: 'jeremiah',
+  phil: 'philippians', heb: 'hebrews', jas: 'james'
+};
+
+const COMMANDS = ['bible', 'verse', 'scripture', 'wordofgod', 'dailyverse'];
+
+function normalizeRef(ref) {
+  return String(ref).toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/^([1-3])([a-z])/, '$1 $2')   // 1corinthians -> 1 corinthians
+    .replace(/([a-z])(\d)/, '$1 $2')       // john3:16 -> john 3:16
+    .replace(/\bpsalms\b/, 'psalm')
+    .trim();
+}
+
+function titleRef(ref) {
+  return ref.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+}
 
 module.exports = {
   name: 'bible',
   alias: ['verse', 'scripture', 'wordofgod', 'dailyverse'],
   category: 'life',
-  desc: 'Bible - verse, lookup, daily - OFFLINE FIRST',
-  async execute({ reply, args, command }) {
-    const query = args.slice(1).join(' ').trim();
+  description: 'Bible - daily verse, random verse, verse lookup',
 
-    // ===== DAILY VERSE - Same verse for whole day, SA time =====
-    const getDaily = () => {
-      const day = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+  async execute({ reply, args, body, text }) {
+    // Works whether handler passes body, text, or args with/without command.
+    // Old bug: args.slice(1) removed the book name, e.g. John 3:16 -> 3:16
+    let query = '';
+    const raw = String(body || text || '').trim();
+    if (raw) {
+      const first = raw.split(/\s+/)[0].replace(/^\./, '').toLowerCase();
+      query = COMMANDS.includes(first)
+        ? raw.replace(/^\.?\w+\s*/, '').trim()
+        : raw;
+    } else if (Array.isArray(args)) {
+      const a = [...args];
+      if (COMMANDS.includes(String(a[0] || '').replace(/^\./, '').toLowerCase())) a.shift();
+      query = a.join(' ').trim();
+    }
+    const lower = query.toLowerCase();
+
+    const format = (verseText, ref, version = '') =>
+      `📖 *BIBLE | G4S*\n\n"${String(verseText).replace(/\s+/g, ' ').trim()}"\n\n— ${ref}${version ? ` (${version})` : ''}\n\n> _Powered by Da Licco x G4S_`;
+
+    // Daily verse, same all day, South Africa time
+    if (!query || ['daily', 'today', 'morning'].includes(lower)) {
+      const day = new Date().toLocaleDateString('en-CA', {
+        timeZone: 'Africa/Johannesburg'
+      });
       let hash = 0;
-      for (let i = 0; i < day.length; i++) hash = (hash * 31 + day.charCodeAt(i)) % 1000;
-      return OFFLINE_VERSES[hash % OFFLINE_VERSES.length];
-    };
-
-    // .verse / .bible with NO query = daily verse
-    if (!query || ['daily', 'today', 'morning'].includes(query.toLowerCase())) {
-      const v = getDaily();
-      return reply(`📖 *DAILY VERSE | G4S*\n\n"${v.text}"\n\n— ${v.ref}\n\n🙏 Share this to bless someone in Durban, Joburg, Cape Town, Richards Bay today.\n\nTry: .bible John 3:16\nTry .help for more info.\n\n> _Powered by Da Licco x G4S_`);
+      for (const c of day) hash = (hash * 31 + c.charCodeAt(0)) % 1000;
+      const v = OFFLINE_VERSES[hash % OFFLINE_VERSES.length];
+      return reply(
+        `📖 *DAILY VERSE | G4S*\n\n"${v.text}"\n\n— ${v.ref}\n\n` +
+        `🙏 Share this to bless someone today.\n\n> _Powered by Da Licco x G4S_`
+      );
     }
 
-    // .bible random
-    if (['random', 'rand'].includes(query.toLowerCase())) {
+    if (['random', 'rand'].includes(lower)) {
       const v = OFFLINE_VERSES[Math.floor(Math.random() * OFFLINE_VERSES.length)];
-      return reply(`📖 *BIBLE | G4S - RANDOM*\n\n"${v.text}"\n\n— ${v.ref}\n\nTry .help for more info.`);
+      return reply(format(v.text, v.ref));
     }
 
-    // ===== LOOKUP: .bible John 3:16 =====
-    const ref = query;
+    // Verse lookup, e.g. John 3:16, Psalm 23:1-6, 1 Corinthians 13:4
+    const ref = normalizeRef(query);
 
-    // ===== CACHE =====
     const cacheFile = path.join(__dirname, '../bible-cache.json');
     let cache = {};
-    try { cache = JSON.parse(fs.readFileSync(cacheFile)); } catch {}
-    if (cache[ref.toLowerCase()]) return reply(cache[ref.toLowerCase()]);
-    const saveCache = (txt) => { try { cache[ref.toLowerCase()] = txt; fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 2)); } catch {} };
+    try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch {}
+    if (cache[ref]) return reply(cache[ref]);
+    const saveCache = (txt) => {
+      try {
+        cache[ref] = txt;
+        fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 2));
+      } catch {}
+    };
 
-    // ===== API LAYER 1: bible-api.com - no key, free =====
+    // API 1: bible-api.com, no key
     try {
-      const r = await axios.get(`https://bible-api.com/${encodeURIComponent(ref)}?translation=web`, { timeout: 10000 });
+      const r = await axios.get(
+        `https://bible-api.com/${encodeURIComponent(ref)}?translation=web`,
+        { timeout: 10000, headers: { 'User-Agent': 'DaLicco-MD' } }
+      );
       if (r.data?.text) {
-        const txt = `📖 *BIBLE | G4S*\n\n"${r.data.text.trim()}"\n\n— ${r.data.reference} (${r.data.translation_name || 'WEB'})\n\nTry: .bible Psalm 23:1\nTry .help for more info.\n\n> _Powered by Da Licco x G4S_`;
-        saveCache(txt); return reply(txt);
+        const txt = format(r.data.text, r.data.reference || titleRef(ref), 'WEB');
+        saveCache(txt);
+        return reply(txt);
       }
-    } catch {}
-
-    // ===== API LAYER 2: bolls.life - no key =====
-    try {
-      // bolls needs book/chapter/verse split, try simple parse
-      const m = ref.match(/([1-3]?\s?[A-Za-z]+)\s+(\d+):(\d+)/);
-      if (m) {
-        const book = m[1].trim();
-        const ch = m[2], vs = m[3];
-        const r2 = await axios.get(`https://bolls.life/get-text/WEB/${book}/${ch}/${vs}/`, { timeout: 10000 });
-        const text = r2.data?.[0]?.text || r2.data?.text;
-        if (text) {
-          const txt = `📖 *BIBLE | G4S*\n\n"${text.replace(/<[^>]*>/g, '').trim()}"\n\n— ${ref.toUpperCase()} (WEB)\n\nTry .help for more info.`;
-          saveCache(txt); return reply(txt);
-        }
-      }
-    } catch {}
-
-    // ===== OFFLINE FALLBACK - NEVER FAIL =====
-    const found = OFFLINE_VERSES.find(v => v.ref.toLowerCase() === ref.toLowerCase());
-    if (found) {
-      const txt = `📖 *BIBLE | G4S*\n\n"${found.text}"\n\n— ${found.ref}\n\n💡 Offline verse - internet busy, but God never busy.\n\nTry .help for more info.`;
-      saveCache(txt); return reply(txt);
+    } catch (e) {
+      console.log('bible-api:', e.response?.status || e.message);
     }
 
-    return reply(`📖 *BIBLE | G4S*\n\nCould not find "${ref}" right now.\n\nTry like this:\n.bible John 3:16\n.bible Psalm 23:1\n.bible Jeremiah 29:11\n.bible (no text) = Daily Verse\n\nTry .help for more info.`);
+    // API 2: bolls.life, needs book NUMBER + chapter, verse picked from list
+    // Old bug: /get-text/WEB/John/3/16/ never works, correct: /get-text/WEB/43/3/
+    try {
+      const m = ref.match(/^(.+?)\s+(\d+):(\d+)(?:-(\d+))?$/);
+      if (m) {
+        const bookName = BOOK_ALIASES[m[1]] || m[1];
+        const bookId = BOOKS.indexOf(bookName) + 1;
+        if (bookId > 0) {
+          const r = await axios.get(
+            `https://bolls.life/get-text/WEB/${bookId}/${m[2]}/`,
+            { timeout: 10000, headers: { 'User-Agent': 'DaLicco-MD' } }
+          );
+          const fromVerse = Number(m[3]);
+          const toVerse = Number(m[4] || m[3]);
+          const verses = (Array.isArray(r.data) ? r.data : [])
+            .filter((v) => v.verse >= fromVerse && v.verse <= toVerse)
+            .map((v) => String(v.text).replace(/<[^>]*>/g, ''));
+          if (verses.length) {
+            const txt = format(verses.join(' '), titleRef(ref), 'WEB');
+            saveCache(txt);
+            return reply(txt);
+          }
+        }
+      }
+    } catch (e) {
+      console.log('bolls:', e.response?.status || e.message);
+    }
+
+    // Offline fallback, never fail
+    const found = OFFLINE_VERSES.find((v) => normalizeRef(v.ref) === ref);
+    if (found) return reply(format(found.text, found.ref));
+
+    return reply(
+      `📖 *BIBLE | G4S*\n\nCould not find "${query}".\n\nTry:\n` +
+      `.bible John 3:16\n.bible Psalm 23:1-6\n.bible Genesis 1:1\n.bible random`
+    );
   }
-}; 
+};

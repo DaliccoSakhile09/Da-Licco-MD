@@ -6,7 +6,7 @@ const PORT=process.env.PORT||3000,OWNER=process.env.OWNER_NUMBER||"27786436908",
 const BOT_IMAGE_PATH=path.join(__dirname,'IMG-20261116-WA0069.jpg'),SESSION_DIR=process.env.SESSION_DIR||path.join(__dirname,'sessions');
 const CHANNEL_CODES=["0029VbEGWN1DTkJw4i7ry919","0029VbDoScZ23n3k4WE6mz2D"];
 const sessions=new Map(),reconnecting=new Set(),linkWarns=new Map(),deletedCache=new Map(),followTry=new Map();
-global.pendingPair=global.pendingPair||new Set();global.aiMemory=global.aiMemory||new Map();
+global.pendingPair=global.pendingPair||new Set();global.sleepingBots=global.sleepingBots||new Set();global.aiMemory=global.aiMemory||new Map();
 const DEFAULT_SETTINGS={antilink:false,antilinkAction:'warn',antidelete:false,antistatus:false,autoviewstatus:false,autoreact:false,antibot:false,autoread:false,alwaysonline:false,anticrash:true,antigcban:true};
 function loadSettingsFile(){try{return{...DEFAULT_SETTINGS,...JSON.parse(fs.readFileSync(path.join(__dirname,'settings.json'),'utf8'))}}catch{try{fs.writeFileSync(path.join(__dirname,'settings.json'),JSON.stringify(DEFAULT_SETTINGS,null,2))}catch{}return{...DEFAULT_SETTINGS}}}
 let settings=loadSettingsFile();const saveSettingsFile=()=>{try{fs.writeFileSync(path.join(__dirname,'settings.json'),JSON.stringify(settings,null,2))}catch{}};
@@ -100,7 +100,7 @@ const MENU=`╭━━━━━━━━━━━━━━━━╮
 │ .𝐩𝐢𝐧𝐠 .𝐚𝐥𝐢𝐯𝐞 .𝐮𝐩𝐭𝐢𝐦𝐞 .𝐦𝐞𝐧𝐮
 │ .𝐨𝐰𝐧𝐞𝐫 .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞 .𝐫𝐞𝐩𝐨 .𝐦𝐲𝐢𝐝
 │ .𝐚𝐧𝐭𝐢𝐜𝐫𝐚𝐬𝐡 .𝐢𝐧𝐟𝐨 .𝐬𝐮𝐝𝐨
-│ .𝐥𝐢𝐬𝐭𝐬𝐮𝐝𝐨 .𝐝𝐞𝐥𝐬𝐮𝐝𝐨
+│ .𝐥𝐢𝐬𝐭𝐬𝐮𝐝𝐨 .𝐝𝐞𝐥𝐬𝐮𝐝𝐨 .𝐬𝐥𝐞𝐞𝐩 .𝐰𝐚𝐤𝐞
 ╰─────────────╯
 ╭─ 🎭 𝐆𝐀𝐌𝐄 ──╮
 │ .𝐡𝐞𝐢𝐬𝐭 .𝐛𝐚𝐥 .𝐝𝐚𝐢𝐥𝐲 .𝐡𝐚𝐮𝐥
@@ -169,7 +169,7 @@ async function startBot(number){
    }else setTimeout(()=>autoFollowChannels(sock,number),8000);
   }
   if(connection==='close'){const code=lastDisconnect?.error?.output?.statusCode;sessions.delete(number);
-   if(code===DisconnectReason.loggedOut||code===401||code===403){global.pendingPair.delete(number);
+   if(code===DisconnectReason.loggedOut||code===401||code===403){global.pendingPair.delete(number);global.sleepingBots.delete(number);
     let f=loadJson('followed.json',{});delete f[number];saveJson('followed.json',f);fs.remove(sessionPath).catch(()=>{});return}
    if(!sock.authState.creds.registered)return;if(reconnecting.has(number))return;reconnecting.add(number);
    setTimeout(()=>{reconnecting.delete(number);startBot(number).catch(()=>{})},code===515?2000:10000)}});
@@ -250,11 +250,14 @@ async function startBot(number){
    continue}
   if(text.trim().toLowerCase()==='.myid'){await reply(`participant: ${m.key.participant||'none'}\nalt: ${m.key.participantAlt||'none'}\nfrom: ${from}\nisOwner: ${isOwner}\nisSudo: ${isSudo}\nsenderNum: ${senderNum}\naltNum: ${altNum}`);continue}
   const chatbotData=loadJson('chatbot.json',{});
-  if(chatbotData[from]&&!text.startsWith('.')&&text&&!m.key.fromMe){
+  if(chatbotData[from]&&!text.startsWith('.')&&text&&!m.key.fromMe&&!global.sleepingBots.has(number)){
    const ai=await askAI('You are Licco, sharp SA bro, short reply. User: '+text);
    await reply(ai||'Weak connection, try again later');continue}
   if(!text.startsWith('.'))continue;
   const args=text.slice(1).trim().split(/\s+/),cmd=(args[0]||'').toLowerCase(),arg=args[1]?.toLowerCase();
+  if(cmd==='sleep'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}global.sleepingBots.add(number);await reply('😴 Sleeping. .wake');continue}
+  if(cmd==='wake'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}global.sleepingBots.delete(number);await reply('☀️ Awake');continue}
+  if(global.sleepingBots.has(number))continue;
   if(['sudo','addsudo','delsudo','removesudo','setsudo'].includes(cmd)&&!isOwner){await reply('❌ Only real owner can change sudo');continue}
   await sock.sendMessage(from,{react:{text:{menu:'📜',ping:'🏓',pair:'🔐',paircode:'🔐',licco:'🫈',news:'📰',grammar:'✍️',heist:'🎭',bal:'💰'}[cmd]||'🔥',key:m.key}}).catch(()=>{});
   if(cmd==='pair'||cmd==='paircode'){
@@ -304,7 +307,7 @@ async function startBot(number){
    const s=['🍒','🍋','🔔','💎','7️⃣','🚛','👑'],a=s[Math.floor(Math.random()*7)],b=s[Math.floor(Math.random()*7)],c=s[Math.floor(Math.random()*7)];
    eco[senderId].coins+=a===b&&b===c?bet*5:(a===b||b===c||a===c?bet*2:-bet);saveJson('economy.json',eco);
    await reply(`🎰 ${a}|${b}|${c}\n💼 R${eco[senderId].coins}`);continue}
-  const known=['menu','ping','alive','uptime','repo','sc','script','source','owner','botimage','botpic','botimg','antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban','resetwarn','unwarn','delstatus','tagall','kick','sticker','google','search','g','imagine','draw','img','fb','facebook','ig','insta','instagram','tt','tiktok','ephoto','ephoto1','mode','pair','paircode','licco','clearai','news','grammar','correct','heist','rob','steal','balance','bal','coins','money','daily','haul','taxi','slots','slot','myid'];
+  const known=['menu','ping','alive','uptime','repo','sc','script','source','owner','botimage','botpic','botimg','antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban','resetwarn','unwarn','delstatus','tagall','kick','sticker','google','search','g','imagine','draw','img','fb','facebook','ig','insta','instagram','tt','tiktok','ephoto','ephoto1','mode','pair','paircode','licco','clearai','news','grammar','correct','sleep','wake','heist','rob','steal','balance','bal','coins','money','daily','haul','taxi','slots','slot','myid'];
   if(!commands.has(cmd)&&!known.includes(cmd)){await reply(`❌ *.${cmd}* not found, .menu`);continue}
   const plugin=commands.get(cmd);
   if(plugin){try{await plugin.execute({sock,from,m,reply,args,arg,command:cmd,body:text,OWNER,isOwner:isSudo,realOwner:isOwner,isSudo,senderId,senderNum,downloadContentFromMessage,commands,MENU,settings,askAI,askSearch})}catch(e){await reply('Weak connection, try again later')}continue}
@@ -360,7 +363,7 @@ app.post('/pair',async(req,res)=>{try{const number=String(req.body.number||'').r
  if(sock.authState.creds.registered&&sock.user?.id)return res.json({success:'Already linked'});
  await waitForSocketReady(sock);await new Promise(r=>setTimeout(r,2000));
  return res.json({code:await sock.requestPairingCode(number)})}catch(e){return res.json({error:e.message})}});
-async function clearSession(n){global.pendingPair.delete(n);followTry.delete(n);
+async function clearSession(n){global.pendingPair.delete(n);global.sleepingBots.delete(n);followTry.delete(n);
  let f=loadJson('followed.json',{});delete f[n];saveJson('followed.json',f);
  const s=sessions.get(n);if(s){try{s.ws?.close()}catch{}sessions.delete(n)}await fs.remove(path.join(SESSION_DIR,n)).catch(()=>{})}
 app.get('/clear/:number',async(req,res)=>{const n=req.params.number.replace(/[^0-9]/g,'');await clearSession(n);res.send('✅ Cleared '+n)});

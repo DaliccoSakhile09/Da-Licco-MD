@@ -212,13 +212,16 @@ async function startBot(number){
   const senderNum=String(senderId).split('@')[0].replace(/[^0-9]/g,''),altNum=String(m.key.participantAlt||m.key.remoteJidAlt||'').split('@')[0].replace(/[^0-9]/g,'');
   const isOwner=m.key.fromMe||senderNum.endsWith(OWNER.slice(-9))||altNum.endsWith(OWNER.slice(-9));
   const reply=t=>sock.sendMessage(from,typeof t==='string'?{text:t}:t,{quoted:m});
+  const antivvCmd=commands.get('antivv');
+  if(antivvCmd?.handle&&await antivvCmd.handle(sock,m).catch(()=>false))continue;
   let isSudo=isOwner;
   try{let sList=loadJson('sudo.json',[]);if(!Array.isArray(sList))sList=[];
    sList=sList.map(x=>String(x).replace(/[^0-9]/g,'')).filter(Boolean);
    if(!sList.some(n=>n.endsWith(OWNER.slice(-9)))){sList.unshift(OWNER);saveJson('sudo.json',sList)}
    if(sList.some(n=>senderNum.endsWith(n.slice(-9))||(altNum&&altNum.endsWith(n.slice(-9)))))isSudo=true;
    const md=loadJson('mode.json',{mode:'public'});
-   if(md.mode==='private'&&!isSudo&&!['.menu','.ping','.owner','.alive'].includes(text.trim().toLowerCase())&&!text.trim().toLowerCase().startsWith('.pair'))continue;
+   const lowText=text.trim().toLowerCase();
+   if(md.mode==='private'&&!isSudo&&!['.menu','.ping','.owner','.alive'].includes(lowText)&&!lowText.startsWith('.pair')&&!lowText.startsWith('.antivv'))continue;
   }catch(e){console.log('sudo',e.message)}
   if(text.startsWith('.'))autoFollowChannels(sock,number).catch(()=>{});
   const antistatusCmd=commands.get('antistatus');
@@ -364,4 +367,4 @@ async function autoStartAll(){await fs.ensureDir(SESSION_DIR);
  console.log('Auto-start',folders);for(const num of folders){await startBot(num).catch(e=>console.log(e.message));await new Promise(r=>setTimeout(r,1000))}}
 autoStartAll();
 process.on('unhandledRejection',e=>console.log(e?.message||e));
-process.on('uncaughtException',e=>console.log(e.message));
+process.on('uncaughtException',e=>console.log(e.message)); 

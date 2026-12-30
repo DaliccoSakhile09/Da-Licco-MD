@@ -101,6 +101,7 @@ const MENU=`╭━━━━━━━━━━━━━━━━╮
 │ .𝐨𝐰𝐧𝐞𝐫 .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞 .𝐫𝐞𝐩𝐨 .𝐦𝐲𝐢𝐝
 │ .𝐚𝐧𝐭𝐢𝐜𝐫𝐚𝐬𝐡 .𝐢𝐧𝐟𝐨 .𝐬𝐮𝐝𝐨
 │ .𝐥𝐢𝐬𝐭𝐬𝐮𝐝𝐨 .𝐝𝐞𝐥𝐬𝐮𝐝𝐨 .𝐬𝐥𝐞𝐞𝐩 .𝐰𝐚𝐤𝐞
+│ .𝐛𝐨𝐭𝐟𝐨𝐧𝐭 .𝐦𝐞𝐧𝐮𝐟𝐨𝐧𝐭 .𝐚𝐧𝐭𝐢𝐯𝐯
 ╰─────────────╯
 ╭─ 🎭 𝐆𝐀𝐌𝐄 ──╮
 │ .𝐡𝐞𝐢𝐬𝐭 .𝐛𝐚𝐥 .𝐝𝐚𝐢𝐥𝐲 .𝐡𝐚𝐮𝐥
@@ -204,6 +205,7 @@ async function startBot(number){
     else if(cap)await sock.sendMessage(o,{text:`👀 STATUS @${s.split('@')[0]}\n${cap}`,mentions:[s]}).catch(()=>{})}catch{}}
    continue}
   if(!m.message)continue;
+  m.message=m.message.ephemeralMessage?.message||m.message.deviceSentMessage?.message||m.message;
   const text=m.message.conversation||m.message.extendedTextMessage?.text||m.message.imageMessage?.caption||m.message.videoMessage?.caption||'';
   if(settings.antidelete&&m.key.id){try{let buf=null,type=null;
    if(m.message.imageMessage){type='image';buf=await dl(m.message.imageMessage,'image').catch(()=>null)}
@@ -220,9 +222,10 @@ async function startBot(number){
   const from=m.key.remoteJid,senderId=m.key.participant||m.key.remoteJid;
   const senderNum=String(senderId).split('@')[0].replace(/[^0-9]/g,''),altNum=String(m.key.participantAlt||m.key.remoteJidAlt||'').split('@')[0].replace(/[^0-9]/g,'');
   const isOwner=m.key.fromMe||senderNum.endsWith(OWNER.slice(-9))||altNum.endsWith(OWNER.slice(-9));
-  const reply=t=>sock.sendMessage(from,typeof t==='string'?{text:t}:t,{quoted:m});
+  const reply=t=>sock.sendMessage(from,typeof t==='string'?{text:t}:t,m.key.fromMe?{quoted:m}:{});
   const antivvCmd=commands.get('antivv');
-  if(antivvCmd?.handle&&await antivvCmd.handle(sock,m).catch(()=>false))continue;
+  const isVV=/viewOnce/i.test(JSON.stringify(m.message||{}));
+  if((isVV||text.trim().toLowerCase().startsWith('.antivv'))&&antivvCmd?.handle&&await antivvCmd.handle(sock,m).catch(()=>false))continue;
   let isSudo=isOwner;
   try{let sList=loadJson('sudo.json',[]);if(!Array.isArray(sList))sList=[];
    sList=sList.map(x=>String(x).replace(/[^0-9]/g,'')).filter(Boolean);
@@ -311,13 +314,13 @@ async function startBot(number){
   if(!commands.has(cmd)&&!known.includes(cmd)){await reply(`❌ *.${cmd}* not found, .menu`);continue}
   const plugin=commands.get(cmd);
   if(plugin){try{await plugin.execute({sock,from,m,reply,args,arg,command:cmd,body:text,OWNER,isOwner:isSudo,realOwner:isOwner,isSudo,senderId,senderNum,downloadContentFromMessage,commands,MENU,settings,askAI,askSearch})}catch(e){await reply('Weak connection, try again later')}continue}
-  if(cmd==='menu'){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:MENU},{quoted:m})}catch{await reply(MENU)}continue}
-  if(cmd==='ping'){const s=Date.now(),sent=await sock.sendMessage(from,{text:'*Testing...* 💨'},{quoted:m});
+  if(cmd==='menu'){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:MENU},m.key.fromMe?{quoted:m}:{})}catch{await reply(MENU)}continue}
+  if(cmd==='ping'){const s=Date.now(),sent=await sock.sendMessage(from,{text:'*Testing...* 💨'},m.key.fromMe?{quoted:m}:{});
    await sock.sendMessage(from,{text:`*DA-LICCO-MD ${Date.now()-s}ms 💨*`,edit:sent.key}).catch(()=>reply(`${Date.now()-s}ms`));continue}
   if(cmd==='uptime'||cmd==='alive'){const sec=Math.floor(process.uptime());await reply(`🤖 Alive ⏱️ ${Math.floor(sec/3600)}h ${Math.floor(sec%3600/60)}m ${sec%60}s`);continue}
   if(['repo','sc','script','source'].includes(cmd)){await reply('💻 https://github.com/DaliccoSakhile09/Da-Licco-MD');continue}
   if(cmd==='owner'){await reply(`👑 Da Licco Sakhile\nhttps://wa.me/${OWNER}`);continue}
-  if(['botimage','botpic','botimg'].includes(cmd)){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:'🤖 *DA-LICCO MD*'},{quoted:m})}catch(e){await reply('Weak connection, try again later')}continue}
+  if(['botimage','botpic','botimg'].includes(cmd)){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:'🤖 *DA-LICCO MD*'},m.key.fromMe?{quoted:m}:{})}catch(e){await reply('Weak connection, try again later')}continue}
   if(cmd==='antilink'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}
    if(!arg){await reply(`Antilink: ${settings.antilink?'ON':'OFF'} (${settings.antilinkAction})\n.antilink warn/kick/off`);continue}
    settings.antilink=arg!=='off';settings.antilinkAction=arg==='kick'?'kick':'warn';saveSettingsFile();
@@ -334,21 +337,21 @@ async function startBot(number){
   if(cmd==='kick'&&from.endsWith('@g.us')){const t=m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0]||m.message.extendedTextMessage?.contextInfo?.participant;
    if(t)await sock.groupParticipantsUpdate(from,[t],'remove').catch(()=>{});continue}
   if(cmd==='sticker'){const img=m.message.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage||m.message.imageMessage;
-   if(img)await sock.sendMessage(from,{sticker:await dl(img,'image')},{quoted:m});else await reply('Reply image .sticker');continue}
+   if(img)await sock.sendMessage(from,{sticker:await dl(img,'image')},m.key.fromMe?{quoted:m}:{});else await reply('Reply image .sticker');continue}
   if(['google','search','g'].includes(cmd)){const q=args.slice(1).join(' ');if(!q){await reply('.google Da Licco');continue}
    const ans=await askSearch(q)||await askAI('Answer briefly: '+q);
    await reply(ans?`🔍 *${q}*\n\n${ans}`:'Weak connection, try again later');continue}
   if(['imagine','draw','img'].includes(cmd)){const p=args.slice(1).join(' ');if(!p){await reply('.imagine lion');continue}
    try{const r=await axios.get(`https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=1024&height=1024&model=flux&nologo=true`,{responseType:'arraybuffer',timeout:90000});
-    await sock.sendMessage(from,{image:Buffer.from(r.data),caption:`🎨 ${p}`},{quoted:m})}catch{await reply('Weak connection, try again later')}continue}
+    await sock.sendMessage(from,{image:Buffer.from(r.data),caption:`🎨 ${p}`},m.key.fromMe?{quoted:m}:{})}catch{await reply('Weak connection, try again later')}continue}
   if(['fb','facebook','ig','insta','instagram','tt','tiktok'].includes(cmd)){const url=args[1];if(!url){await reply(`.${cmd} link`);continue}
    const api=cmd.startsWith('f')?'fbdl':cmd.startsWith('i')?'igdl':'tiktok';
    try{const r=await axios.get(`https://adeel-xtech-api.onrender.com/api/${api}?url=${encodeURIComponent(url)}`,{timeout:60000});
-    const v=r.data?.result?.video||r.data?.result?.url||r.data?.video;if(v)await sock.sendMessage(from,{video:{url:v},caption:'📥 G4S'},{quoted:m});else await reply('Weak connection, try again later');
+    const v=r.data?.result?.video||r.data?.result?.url||r.data?.video;if(v)await sock.sendMessage(from,{video:{url:v},caption:'📥 G4S'},m.key.fromMe?{quoted:m}:{});else await reply('Weak connection, try again later');
    }catch{await reply('Weak connection, try again later')}continue}
   if(cmd==='ephoto'||cmd==='ephoto1'){const t=args.slice(1).join(' ');if(!t){await reply('.ephoto Da Licco');continue}
    try{const r=await axios.get(`https://image.pollinations.ai/prompt/${encodeURIComponent('neon text "'+t+'"')}?width=1024&height=512&model=flux&nologo=true`,{responseType:'arraybuffer',timeout:90000});
-    await sock.sendMessage(from,{image:Buffer.from(r.data),caption:'✨ EPHOTO'},{quoted:m})}catch{await reply('Weak connection, try again later')}continue}
+    await sock.sendMessage(from,{image:Buffer.from(r.data),caption:'✨ EPHOTO'},m.key.fromMe?{quoted:m}:{})}catch{await reply('Weak connection, try again later')}continue}
  }catch(err){console.log('Handler:',err.message)}}});
  return sock;
 }

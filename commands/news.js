@@ -1,24 +1,74 @@
 const axios = require('axios');
+
+function decode(text = '') {
+  return text
+    .replace(/<!\[CDATA\[|\]\]>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/<[^>]*>/g, '').trim();
+}
+
 module.exports = {
   name: 'news',
   alias: ['sanews', 'sanew'],
   category: 'search',
-  desc: 'SA news for whole South Africa',
-  async execute({ reply, args }) {
-    // .news / .news sport / .news Durban / .news Cape Town / .news Gauteng
-    const q = args.slice(1).join(' ') || 'South Africa';
-    const isProvince = ['gauteng','kzn','kwazulu','western cape','eastern cape','limpopo','mpumalanga','north west','free state','northern cape','durban','johannesburg','cape town','pretoria','polokwane','bloemfontein','gqeberha','port elizabeth','east london','nelspruit','pietermaritzburg','richards bay','stanger'].includes(q.toLowerCase());
+  description: 'SA news for whole South Africa',
+
+  async execute({ reply, args, body, text }) {
+    // Works whether handler passes body, text, or args with/without command
+    let q = '';
+    const raw = String(body || text || '').trim();
+    if (raw) {
+      const first = raw.split(/\s+/)[0].replace(/^\./, '').toLowerCase();
+      q = ['news', 'sanews', 'sanew'].includes(first)
+        ? raw.replace(/^\.?\w+\s*/, '').trim() : raw;
+    } else if (Array.isArray(args)) {
+      const a = [...args];
+      if (['news', 'sanews', 'sanew']
+        .includes(String(a[0] || '').replace(/^\./, '').toLowerCase())) a.shift();
+      q = a.join(' ').trim();
+    }
+    if (!q) q = 'South Africa';
+
+    const searchQ = /south africa|sa\b/i.test(q) ? q : `${q} South Africa`;
+    const url = 'https://news.google.com/rss/search?q=' +
+      encodeURIComponent(searchQ) + '&hl=en-ZA&gl=ZA&ceid=ZA:en';
+
     try {
-      const searchQ = isProvince ? `${q} news today South Africa` : `${q} news today`;
-      const res = await axios.get(`https://api.duckduckgo.com/?q=${encodeURIComponent(searchQ)}&format=json&no_html=1`, { timeout: 12000 });
-      let out = '';
-      if (res.data?.RelatedTopics?.length) {
-        out = res.data.RelatedTopics.slice(0, 5).map((t, i) => `${i+1}. ${t.Text || t.Name || ''}`).join('\n\n');
-      }
-      if (!out) out = `No live news found for "${q}". Try .news sport / .news Durban / .news Gauteng`;
-      await reply(`📰 *SA NEWS | G4S - SOUTH AFRICA*\n\n🔍 ${q} | 🇿🇦 South Africa\n\n${out.slice(0, 1500)}\n\nTry: .news sport | .news Durban | .news Cape Town | .news Gauteng | .news KZN\n\nTry .help for more info.\n\n> _Powered by Da Licco x G4S - South Africa_`);
-    } catch {
-      await reply(`❌ News busy, try again.\n\nTry .help for more info.`);
+      const res = await axios.get(url, {
+        timeout: 15000,
+        headers: { 'User-Agent': 'Mozilla/5.0 DaLicco-MD' }
+      });
+
+      const items = [...String(res.data).matchAll(/<item>([\s\S]*?)<\/item>/g)]
+        .slice(0, 5)
+        .map((match, i) => {
+          const item = match[1];
+          const title = decode(item.match(/<title>([\s\S]*?)<\/title>/)?.[1]);
+          const link = decode(item.match(/<link>([\s\S]*?)<\/link>/)?.[1]);
+          const source = decode(item.match(/<source[^>]*>([\s\S]*?)<\/source>/)?.[1]);
+          const date = item.match(/<pubDate>([\s\S]*?)<\/pubDate>/)?.[1];
+          const when = date
+            ? new Date(date).toLocaleString('en-ZA', {
+                timeZone: 'Africa/Johannesburg',
+                day: 'numeric', month: 'short',
+                hour: '2-digit', minute: '2-digit'
+              }) : '';
+          return `${i + 1}. *${title}*\n` +
+                 `${source ? `🗞️ ${source}` : ''}${when ? ` • ${when}` : ''}\n${link}`;
+        })
+        .filter(Boolean);
+
+      if (!items.length) return reply(`📰 No news found for "${q}" right now.`);
+
+      return reply(
+        `📰 *SA NEWS | G4S*\n\n🔍 ${q} | 🇿🇦 South Africa\n\n` +
+        items.join('\n\n') +
+        `\n\n> _Powered by Da Licco x G4S_`
+      );
+    } catch (e) {
+      console.log('news:', e.response?.status || e.message);
+      return reply('Weak connection, try again later');
     }
   }
 };

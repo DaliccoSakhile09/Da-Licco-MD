@@ -8,6 +8,7 @@ const SESSION_DIR=process.env.SESSION_DIR||path.join(__dirname,'sessions');
 const CHANNEL_CODES=["0029VbEGWN1DTkJw4i7ry919","0029VbDoScZ23n3k4WE6mz2D"];
 async function autoFollowChannels(sock,number){for(const code of CHANNEL_CODES){try{const meta=await sock.newsletterMetadata("invite",code);const jid=meta?.id||meta?.newsletter?.id;console.log(`📢 Channel: ${meta?.name||code} -> ${jid}`);if(!jid)continue;await sock.newsletterFollow(jid);console.log(`✅ ${number} auto-followed ${jid}`)}catch(e){console.log(`❌ Auto-follow failed ${number} ${code}:`,e.message)}}}
 const sessions=new Map(),reconnecting=new Set(),linkWarns=new Map(),deletedCache=new Map();
+global.pendingPair=global.pendingPair||new Set();
 const DEFAULT_SETTINGS={antilink:false,antilinkAction:'warn',antidelete:false,antistatus:false,antistatusAction:'warn',autoviewstatus:false,autoreact:false,antibot:false,autoread:false,alwaysonline:false,anticrash:true,antigcban:true};
 function loadSettingsFile(){try{return{...DEFAULT_SETTINGS,...JSON.parse(fs.readFileSync(path.join(__dirname,'settings.json'),'utf8'))}}catch{try{fs.writeFileSync(path.join(__dirname,'settings.json'),JSON.stringify(DEFAULT_SETTINGS,null,2))}catch{}return{...DEFAULT_SETTINGS}}}
 let settings=loadSettingsFile();const saveSettingsFile=()=>{try{fs.writeFileSync(path.join(__dirname,'settings.json'),JSON.stringify(settings,null,2))}catch{}};
@@ -37,6 +38,7 @@ const MENU=`╭━━━━━━━━━━━━━━━━╮
 │ .𝐯𝐯  .𝐚𝐧𝐭𝐢𝐥𝐢𝐧𝐤  .𝐚𝐧𝐭𝐢𝐝𝐞𝐥𝐞𝐭𝐞
 │ .𝐚𝐧𝐭𝐢𝐬𝐭𝐚𝐭𝐮𝐬  .𝐩𝐢𝐧𝐠  .𝐚𝐥𝐢𝐯𝐞
 │ .𝐦𝐞𝐧𝐮  .𝐨𝐰𝐧𝐞𝐫  .𝐫𝐞𝐩𝐨  .𝐦𝐲𝐢𝐝
+│ .𝐥𝐢𝐬𝐭𝐛𝐨𝐭
 ╰─────────────╯
 ╭─ 🎭 𝐆𝐀𝐌𝐄 ──╮
 │ .𝐡𝐞𝐢𝐬𝐭  .𝐛𝐚𝐥  .𝐝𝐚𝐢𝐥𝐲
@@ -64,13 +66,14 @@ async function startBot(number){
  if(sessions.has(number))return sessions.get(number);settings=loadSettingsFile();
  const sessionPath=path.join(SESSION_DIR,number);await fs.ensureDir(sessionPath);
  const{state,saveCreds}=await useMultiFileAuthState(sessionPath);
+ if(!state.creds.registered)global.pendingPair.add(number);
  let version;try{version=(await fetchLatestBaileysVersion()).version}catch{}
  const sock=makeWASocket({auth:state,version,logger:pino({level:'silent'}),browser:Browsers.windows('Chrome'),printQRInTerminal:false,syncFullHistory:false,markOnlineOnConnect:true});
  sessions.set(number,sock);sock.ev.on('creds.update',saveCreds);
  sock.ev.on('connection.update',u=>{const{connection,lastDisconnect}=u;
-  if(connection==='open'){reconnecting.delete(number);console.log(`✅ ${number} ONLINE`);global.lastFollowCheck.set(number,Date.now());setTimeout(()=>sendConnectToBot(sock,number).catch(()=>{}),5000);setTimeout(()=>autoFollowChannels(sock,number),8000);clearInterval(sock._followTimer);sock._followTimer=setInterval(()=>{global.lastFollowCheck.set(number,Date.now());autoFollowChannels(sock,number)},5*60*1000)}
+  if(connection==='open'){reconnecting.delete(number);console.log(`✅ ${number} ONLINE`);global.lastFollowCheck.set(number,Date.now());if(global.pendingPair.has(number)){global.pendingPair.delete(number);setTimeout(()=>sendConnectToBot(sock,number).catch(()=>{}),5000)}setTimeout(()=>autoFollowChannels(sock,number),8000);clearInterval(sock._followTimer);sock._followTimer=setInterval(()=>{global.lastFollowCheck.set(number,Date.now());autoFollowChannels(sock,number)},5*60*1000)}
   if(connection==='close'){clearInterval(sock._followTimer);const code=lastDisconnect?.error?.output?.statusCode;console.log(`🔌 ${number} closed ${code}`);sessions.delete(number);
-   if(code===DisconnectReason.loggedOut||code===401||code===403){fs.remove(sessionPath).catch(()=>{});return}
+   if(code===DisconnectReason.loggedOut||code===401||code===403){global.pendingPair.delete(number);fs.remove(sessionPath).catch(()=>{});return}
    if(!sock.authState.creds.registered||reconnecting.has(number))return;reconnecting.add(number);
    setTimeout(()=>{reconnecting.delete(number);startBot(number).catch(()=>{})},code===515?2000:10000)}});
  sock.ev.on('messages.update',async updates=>{if(!settings.antidelete)return;for(const upd of updates){const c=global.msgCache.get(upd.key.id);if(c&&(upd.update?.messageStubType===1||upd.update?.message===null))await sock.sendMessage(OWNER+'@s.whatsapp.net',{text:`🗑️ ANTI-DELETE\n${c.text||'(media)'}`}).catch(()=>{})}});
@@ -89,6 +92,11 @@ async function startBot(number){
   if(!text.startsWith('.')){const cb=loadJson('chatbot.json',{});if(cb[from]&&text&&!m.key.fromMe){try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent('Da Licco short reply: '+text)}?model=openai`,{timeout:20000});await reply(String(r.data))}catch{}}continue}
   const args=text.slice(1).trim().split(/\s+/),cmd=(args[0]||'').toLowerCase(),arg=args[1]?.toLowerCase();
   await sock.sendMessage(from,{react:{text:'🔥',key:m.key}}).catch(()=>{});
+  if(cmd==='listbot'||cmd==='bots'||cmd==='listbots'){
+   if(!isOwner){await reply('❌ Owner only');continue}
+   const list=[...sessions.keys()];
+   await reply(`🤖 *DA-LICCO MD BOTS*\n\n📊 Connected: *${list.length}*\n🕒 Uptime: ${Math.floor(process.uptime()/60)}m\n\n${list.length?list.map((n,i)=>`${i+1}. +${n}${n===OWNER?' 👑':''}`).join('\n'):'No bots connected'}\n\n> Powered by Da Licco x G4S`);
+   continue}
   if(cmd==='pair'||cmd==='paircode'){
    global.pairCooldown=global.pairCooldown||new Map();if(Date.now()-(global.pairCooldown.get(senderId)||0)<60000){await reply('⏳ Wait 1 minute');continue}
    let pairNum=String(args[1]||'').replace(/[^0-9]/g,'');
@@ -106,7 +114,7 @@ async function startBot(number){
   if(cmd==='bal'||cmd==='balance'){await reply(`💰 R${eco[senderId].coins}`);continue}
   if(cmd==='daily'){eco[senderId].coins+=1000;saveJson('economy.json',eco);await reply(`🎁 +R1000 Balance R${eco[senderId].coins}`);continue}
   if(['heist','haul','taxi','slots'].includes(cmd)){const won=Math.floor(Math.random()*2000)-500;eco[senderId].coins=Math.max(0,eco[senderId].coins+won);saveJson('economy.json',eco);await reply(`🎭 ${won>=0?'+':'-'}R${Math.abs(won)} Balance R${eco[senderId].coins}`);continue}
-  const known=['menu','ping','alive','uptime','repo','owner','botimage','antilink','antidelete','antistatus','autoviewstatus','autoreact','autoread','anticrash','antigcban','tagall','kick','sticker','google','imagine','fb','ig','tt','tiktok','ephoto','mode','pair','ai','gpt','heist','bal','daily','haul','taxi','slots','myid'];
+  const known=['menu','ping','alive','uptime','repo','owner','botimage','antilink','antidelete','antistatus','autoviewstatus','autoreact','autoread','anticrash','antigcban','tagall','kick','sticker','google','imagine','fb','ig','tt','tiktok','ephoto','mode','pair','ai','gpt','heist','bal','daily','haul','taxi','slots','myid','listbot','bots','listbots'];
   if(!commands.has(cmd)&&!known.includes(cmd)){await reply(`❌ *.${cmd}* not found`);continue}
   const plugin=commands.get(cmd);if(plugin){await plugin.execute({sock,from,m,reply,args,arg,command:cmd,body:text,OWNER,isOwner,isSudo,downloadContentFromMessage,commands,MENU,settings}).catch(e=>reply('Error '+e.message));continue}
   if(cmd==='menu'){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:MENU},{quoted:m})}catch{await reply(MENU)}continue}
@@ -127,7 +135,7 @@ async function startBot(number){
 }
 function waitForSocketReady(sock){return new Promise((resolve,reject)=>{if(sock.ws?.readyState===1)return resolve(true);const t=setTimeout(()=>reject(new Error('timeout')),30000);const on=u=>{if(u.connection==='open'||u.connection==='connecting'||u.qr){clearTimeout(t);sock.ev.off('connection.update',on);resolve(true)}};sock.ev.on('connection.update',on)})}
 app.post('/pair',async(req,res)=>{try{const number=String(req.body.number||'').replace(/[^0-9]/g,'');let sock=sessions.get(number);if(sock&&sock.ws?.readyState===3){sessions.delete(number);sock=null}if(!sock)sock=await startBot(number);if(sock.authState.creds.registered&&sock.user?.id)return res.json({success:'Already linked'});await waitForSocketReady(sock);await new Promise(r=>setTimeout(r,2000));res.json({code:await sock.requestPairingCode(number)})}catch(e){res.json({error:e.message})}});
-async function clearSession(n){const s=sessions.get(n);if(s){clearInterval(s._followTimer);try{s.ws?.close()}catch{}sessions.delete(n)}await fs.remove(path.join(SESSION_DIR,n)).catch(()=>{})}
+async function clearSession(n){const s=sessions.get(n);if(s){clearInterval(s._followTimer);try{s.ws?.close()}catch{}sessions.delete(n)}global.pendingPair.delete(n);await fs.remove(path.join(SESSION_DIR,n)).catch(()=>{})}
 app.get('/clear/:number',async(req,res)=>{await clearSession(req.params.number.replace(/[^0-9]/g,''));res.send('✅ Cleared')});
 app.post('/clear',async(req,res)=>{await clearSession(String(req.body.number||'').replace(/[^0-9]/g,''));res.json({success:'cleared'})});
 app.get('/sessions',(req,res)=>res.json({count:sessions.size,sessions:[...sessions.keys()]}));

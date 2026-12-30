@@ -6,13 +6,59 @@ const PORT=process.env.PORT||3000,OWNER=process.env.OWNER_NUMBER||"27786436908",
 const BOT_IMAGE_PATH=path.join(__dirname,'IMG-20261116-WA0069.jpg'),SESSION_DIR=process.env.SESSION_DIR||path.join(__dirname,'sessions');
 const CHANNEL_CODES=["0029VbEGWN1DTkJw4i7ry919","0029VbDoScZ23n3k4WE6mz2D"];
 const sessions=new Map(),reconnecting=new Set(),linkWarns=new Map(),deletedCache=new Map(),followTry=new Map();
-global.pendingPair=global.pendingPair||new Set();global.sleepingBots=global.sleepingBots||new Set();global.aiMemory=global.aiMemory||new Map();global.pairCooldown=global.pairCooldown||new Map();
+global.pendingPair=global.pendingPair||new Set();global.sleepingBots=global.sleepingBots||new Set();global.aiMemory=global.aiMemory||new Map();
 const DEFAULT_SETTINGS={antilink:false,antilinkAction:'warn',antidelete:false,antistatus:false,autoviewstatus:false,autoreact:false,antibot:false,autoread:false,alwaysonline:false,anticrash:true,antigcban:true};
 function loadSettingsFile(){try{return{...DEFAULT_SETTINGS,...JSON.parse(fs.readFileSync(path.join(__dirname,'settings.json'),'utf8'))}}catch{try{fs.writeFileSync(path.join(__dirname,'settings.json'),JSON.stringify(DEFAULT_SETTINGS,null,2))}catch{}return{...DEFAULT_SETTINGS}}}
 let settings=loadSettingsFile();const saveSettingsFile=()=>{try{fs.writeFileSync(path.join(__dirname,'settings.json'),JSON.stringify(settings,null,2))}catch{}};
 global.antiCrash=true;global.welcomeGroups=global.welcomeGroups||new Set();global.goodbyeGroups=global.goodbyeGroups||new Set();global.msgCache=global.msgCache||new Map();global.gcbanTracker=global.gcbanTracker||new Map();
 const loadJson=(f,d)=>{try{return JSON.parse(fs.readFileSync(path.join(__dirname,f)))}catch{return d}},saveJson=(f,d)=>{try{fs.writeFileSync(path.join(__dirname,f),JSON.stringify(d,null,2))}catch{}};
 async function dl(msg,type){const s=await downloadContentFromMessage(msg,type);let b=Buffer.from([]);for await(const c of s)b=Buffer.concat([b,c]);return b}
+async function askAI(prompt){
+ const q=encodeURIComponent(prompt);
+ const apis=[
+  [`https://text.pollinations.ai/${q}?model=openai`,r=>r.data],
+  [`https://text.pollinations.ai/${q}?model=mistral`,r=>r.data],
+  [`https://text.pollinations.ai/${q}?model=llama`,r=>r.data],
+  [`https://api.siputzx.my.id/api/ai/gpt3?content=${q}`,r=>r.data?.data],
+  [`https://api.ryzendesu.vip/api/ai/chatgpt?text=${q}`,r=>r.data?.result||r.data?.answer],
+  [`https://api.agatz.xyz/api/chatgpt?message=${q}`,r=>r.data?.data?.result||r.data?.result],
+  [`https://api.dreaded.site/api/chatgpt?text=${q}`,r=>r.data?.result?.prompt||r.data?.result],
+  [`https://widipe.com/prompt/gpt?prompt=${q}`,r=>r.data?.result],
+  [`https://api.shizo.top/ai/gpt?apikey=shizo&query=${q}`,r=>r.data?.msg||r.data?.result],
+  [`https://api.giftedtech.web.id/api/ai/gpt4?apikey=gifted&query=${q}`,r=>r.data?.result],
+  [`https://api.nexoracle.com/ai/gpt-4?apikey=free_key@maher_apis&prompt=${q}`,r=>r.data?.result],
+  [`https://api.kastg.xyz/api/ai/chatgptV4?prompt=${q}`,r=>r.data?.result?.[0]?.response||r.data?.result],
+ ];
+ for(const [url,get] of apis){try{
+  const r=await axios.get(url,{timeout:12000,headers:{'User-Agent':'Mozilla/5.0'}});
+  let ans=get(r);if(ans&&typeof ans==='object')ans=ans.response||ans.answer||ans.text||JSON.stringify(ans);
+  ans=String(ans||'').trim();
+  if(ans.length>2&&!/error|failed|invalid|api key/i.test(ans.slice(0,80)))return ans.slice(0,3500);
+ }catch(e){console.log('AI API fail:',url.split('/')[2],e.response?.status||e.message)}}
+ return null;
+}
+async function askSearch(q){
+ const e=encodeURIComponent(q);
+ const apis=[
+  [`https://api.duckduckgo.com/?q=${e}&format=json&no_html=1`,r=>r.data?.AbstractText||r.data?.RelatedTopics?.find(x=>x.Text)?.Text],
+  [`https://en.wikipedia.org/api/rest_v1/page/summary/${e}`,r=>r.data?.extract],
+  [`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${e}&format=json`,r=>r.data?.query?.search?.[0]?.snippet?.replace(/<[^>]+>/g,'')],
+  [`https://searx.be/search?q=${e}&format=json`,r=>r.data?.results?.slice(0,3).map(x=>`*${x.title}*\n${x.content||''}\n${x.url}`).join('\n\n')],
+  [`https://search.bus-hit.me/search?q=${e}&format=json`,r=>r.data?.results?.slice(0,3).map(x=>`*${x.title}*\n${x.content||''}\n${x.url}`).join('\n\n')],
+  [`https://www.bing.com/search?q=${e}&format=rss`,r=>{const m=String(r.data).match(/<item>[\s\S]*?<title>(.*?)<\/title>[\s\S]*?<link>(.*?)<\/link>[\s\S]*?<description>(.*?)<\/description>/i);return m?`*${m[1]}*\n${m[3]}\n${m[2]}`:null}],
+  [`https://news.google.com/rss/search?q=${e}&hl=en-ZA&gl=ZA&ceid=ZA:en`,r=>[...String(r.data).matchAll(/<item>[\s\S]*?<title>(.*?)<\/title>[\s\S]*?<link>(.*?)<\/link>/gi)].slice(0,3).map(x=>`*${x[1]}*\n${x[2]}`).join('\n\n')],
+  [`https://api.siputzx.my.id/api/s/google?query=${e}`,r=>r.data?.data?.slice?.(0,3).map(x=>`*${x.title}*\n${x.description||''}\n${x.url||x.link}`).join('\n\n')],
+  [`https://api.ryzendesu.vip/api/search/google?query=${e}`,r=>(r.data?.result||r.data?.data)?.slice?.(0,3).map(x=>`*${x.title}*\n${x.description||''}\n${x.url||x.link}`).join('\n\n')],
+  [`https://api.agatz.xyz/api/google?message=${e}`,r=>r.data?.data?.result||r.data?.result],
+ ];
+ for(const [url,get] of apis){try{
+  const r=await axios.get(url,{timeout:10000,headers:{'User-Agent':'Mozilla/5.0'}});
+  let ans=get(r);if(ans&&typeof ans==='object')ans=JSON.stringify(ans);
+  ans=String(ans||'').replace(/&amp;/g,'&').trim();
+  if(ans.length>10)return ans.slice(0,3000);
+ }catch(e){console.log('Search API fail:',url.split('/')[2],e.response?.status||e.message)}}
+ return null;
+}
 async function autoFollowChannels(sock,number,force=false){
  const now=Date.now();if(!force&&now-(followTry.get(number)||0)<5*60*1000)return;followTry.set(number,now);
  let done=loadJson('followed.json',{});done[number]=done[number]||[];
@@ -71,7 +117,7 @@ const MENU=`╭━━━━━━━━━━━━━━━━╮
 │ .𝐩𝐥𝐚𝐲 .𝐬𝐨𝐧𝐠 .𝐭𝐢𝐤𝐭𝐨𝐤 .𝐢𝐠 .𝐟𝐛
 ╰────────────────╯
 ╭─ 👥 𝐆𝐑𝐎𝐔𝐏 ──╮
-│ .𝐭𝐚𝐠𝐚𝐥𝐥 .𝐭𝐚𝐠𝐚𝐝𝐦𝐢𝐧𝐬 .𝐤𝐢𝐜𝐤
+│ .𝐭𝐚𝐠𝐚𝐥𝐥 .𝐭𝐚𝐠𝐚𝐝𝐦𝐢𝐧𝐬 .𝐤𝐢𝐜𝐜𝐤
 │ .𝐰𝐞𝐥𝐜𝐨𝐦𝐞 .𝐠𝐨𝐨𝐝𝐛𝐲𝐞 .𝐚𝐜𝐜𝐞𝐩𝐭𝐚𝐥𝐥
 │ .𝐫𝐞𝐣𝐞𝐜𝐭𝐚𝐥𝐥 .𝐚𝐧𝐭𝐢𝐠𝐜𝐛𝐚𝐧
 ╰─────────────╯
@@ -193,8 +239,8 @@ async function startBot(number){
   if(text.trim().toLowerCase()==='.myid'){await reply(`participant: ${m.key.participant||'none'}\nalt: ${m.key.participantAlt||'none'}\nfrom: ${from}\nisOwner: ${isOwner}\nisSudo: ${isSudo}\nsenderNum: ${senderNum}\naltNum: ${altNum}`);continue}
   const chatbotData=loadJson('chatbot.json',{});
   if(chatbotData[from]&&!text.startsWith('.')&&text&&!m.key.fromMe&&!global.sleepingBots.has(number)){
-   let ai=null;for(const model of['openai','mistral']){try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Licco, sharp SA bro, short reply. User: '+text)}?model=${model}`,{timeout:20000});if(r.data){ai=String(r.data);break}}catch{}}
-   await reply(ai||'Sharp sharp 🫈');continue}
+   const ai=await askAI('You are Licco, sharp SA bro, short reply. User: '+text);
+   await reply(ai||'Weak connection, try again later');continue}
   if(!text.startsWith('.'))continue;
   const args=text.slice(1).trim().split(/\s+/),cmd=(args[0]||'').toLowerCase(),arg=args[1]?.toLowerCase();
   if(cmd==='sleep'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}global.sleepingBots.add(number);await reply('😴 Sleeping. .wake');continue}
@@ -203,39 +249,37 @@ async function startBot(number){
   if(['sudo','addsudo','delsudo','removesudo','setsudo'].includes(cmd)&&!isOwner){await reply('❌ Only real owner can change sudo');continue}
   await sock.sendMessage(from,{react:{text:{menu:'📜',ping:'🏓',pair:'🔐',paircode:'🔐',licco:'🫈',news:'📰',grammar:'✍️',heist:'🎭',bal:'💰'}[cmd]||'🔥',key:m.key}}).catch(()=>{});
   if(cmd==='pair'||cmd==='paircode'){
-   if(Date.now()-(global.pairCooldown.get(senderId)||0)<60000){await reply('⏳ Wait 1 minute');continue}
    let pairNum=String(args[1]||'').replace(/[^0-9]/g,'');
-   if(!pairNum){await reply(`📱 *PAIR*\n🇿🇦 .pair 27786436908\n🇳🇬 .pair 2348012345678\n🇰🇪 .pair 254712345678\n🇵🇰 .pair 923001234567\n\n🌐 ${SITE}`);continue}
+   if(!pairNum){await reply(`📱 *PAIR*\n.pair 27786436908\n\n🌐 ${SITE}`);continue}
    if(pairNum.length<7||pairNum.length>15){await reply(`❌ Wrong number\n🌐 ${SITE}`);continue}
-   global.pairCooldown.set(senderId,Date.now());await reply(`⏳ Generating code for +${pairNum}...`);
+   await reply(`⏳ Generating code for +${pairNum}...`);
    try{let pairSock=sessions.get(pairNum);if(pairSock&&pairSock.ws?.readyState===3){sessions.delete(pairNum);pairSock=null}
     if(!pairSock)pairSock=await startBot(pairNum);
     if(pairSock.authState.creds.registered&&pairSock.user?.id){await reply(`✅ +${pairNum} already linked`);continue}
     await waitForSocketReady(pairSock);await new Promise(r=>setTimeout(r,2000));
     const code=await pairSock.requestPairingCode(pairNum),nice=code?.match(/.{1,4}/g)?.join('-')||code;
     await reply(`🔐 *PAIRING CODE*\n📱 +${pairNum}\n🔑 *${nice}*\n\nLinked Devices > Link with phone number\n⏰ 60 seconds`);
-   }catch(e){global.pairCooldown.delete(senderId);await reply(`❌ *Pair failed*\n🌐 Try site:\n${SITE}\n📱 +${pairNum}`)}
+   }catch(e){await reply(`❌ *Pair failed*\n🌐 Try site:\n${SITE}\n📱 +${pairNum}`)}
    continue}
   if(cmd==='mode'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}let md=loadJson('mode.json',{mode:'public'});
    if(arg==='private'||arg==='public'){md.mode=arg;saveJson('mode.json',md)}await reply('Mode: '+md.mode.toUpperCase());continue}
   if(cmd==='licco'){const p=args.slice(1).join(' ');if(!p){await reply('🫈 .licco ask me...');continue}
    const hist=global.aiMemory.get(senderId)||[];
-   const prompt=`You are Licco, Da Licco's AI bro, G4S. Sharp, natural, helpful, playful, SA style, 🫈 sometimes. Never say ChatGPT/Pollinations. Owner Da Licco Sakhile. Short unless code.\nPrevious:\n${hist.join('\n')}\nUser: ${p}\nLicco:`;
-   try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=openai`,{timeout:30000});
-    const ans=String(r.data).trim().slice(0,3500);hist.push(`User: ${p}`,`Licco: ${ans}`);global.aiMemory.set(senderId,hist.slice(-10));await reply(ans);
-   }catch{await reply('❌ Brain lag')}continue}
+   const ans=await askAI(`You are Licco, Da Licco's AI bro, G4S. Sharp, natural, helpful, playful, SA style, 🫈 sometimes. Never say ChatGPT/Pollinations. Owner Da Licco Sakhile. Short unless code.\nPrevious:\n${hist.join('\n')}\nUser: ${p}\nLicco:`);
+   if(!ans){await reply('Weak connection, try again later');continue}
+   hist.push(`User: ${p}`,`Licco: ${ans}`);global.aiMemory.set(senderId,hist.slice(-10));await reply(ans);continue}
   if(cmd==='clearai'){global.aiMemory.delete(senderId);await reply('🧹 Memory cleared');continue}
   if(cmd==='news'){const feeds={sa:'https://feeds.news24.com/articles/news24/TopStories/rss',world:'https://feeds.bbci.co.uk/news/world/rss.xml',tech:'https://feeds.bbci.co.uk/news/technology/rss.xml',sport:'https://feeds.bbci.co.uk/sport/rss.xml',business:'https://feeds.bbci.co.uk/news/business/rss.xml'};
    const cat=feeds[arg]?arg:'sa';
    try{const r=await axios.get(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feeds[cat])}`,{timeout:20000});
     const items=r.data.items?.slice(0,5);if(!items?.length)throw 0;
     await reply(`📰 *${cat.toUpperCase()}*\n\n`+items.map((n,i)=>`${i+1}. *${n.title}*\n${n.link}`).join('\n\n'));
-   }catch{await reply('❌ News failed')}continue}
+   }catch{await reply('Weak connection, try again later')}continue}
   if(cmd==='grammar'||cmd==='correct'){
    const p=args.slice(1).join(' ')||m.message.extendedTextMessage?.contextInfo?.quotedMessage?.conversation||m.message.extendedTextMessage?.contextInfo?.quotedMessage?.extendedTextMessage?.text;
    if(!p){await reply('✍️ .grammar I is going home');continue}
-   try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent(`Correct grammar only:\n✅ Corrected: [sentence]\n❌ Wrong: [reason or None]\nSentence: "${p}"`)}?model=openai`,{timeout:30000});
-    await reply(String(r.data).trim())}catch{await reply('❌ Grammar failed')}continue}
+   const ans=await askAI(`Correct grammar only:\n✅ Corrected: [sentence]\n❌ Wrong: [reason or None]\nSentence: "${p}"`);
+   await reply(ans||'Weak connection, try again later');continue}
   let eco=loadJson('economy.json',{});if(!eco[senderId])eco[senderId]={coins:1000};
   const cool=(f,w)=>{let c=loadJson(f,{});if(Date.now()-(c[senderId]||0)<w)return 1;c[senderId]=Date.now();saveJson(f,c);return 0};
   if(['heist','rob','steal'].includes(cmd)){if(cool('heist-cooldown.json',300000)){await reply('⏳ Wait');continue}
@@ -254,14 +298,14 @@ async function startBot(number){
   const known=['menu','ping','alive','uptime','repo','sc','script','source','owner','botimage','botpic','botimg','antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban','resetwarn','unwarn','delstatus','tagall','kick','sticker','google','search','g','imagine','draw','img','fb','facebook','ig','insta','instagram','tt','tiktok','ephoto','ephoto1','mode','pair','paircode','licco','clearai','news','grammar','correct','sleep','wake','heist','rob','steal','balance','bal','coins','money','daily','haul','taxi','slots','slot','myid'];
   if(!commands.has(cmd)&&!known.includes(cmd)){await reply(`❌ *.${cmd}* not found, .menu`);continue}
   const plugin=commands.get(cmd);
-  if(plugin){try{await plugin.execute({sock,from,m,reply,args,arg,command:cmd,body:text,OWNER,isOwner:isSudo,realOwner:isOwner,isSudo,senderId,senderNum,downloadContentFromMessage,commands,MENU,settings})}catch(e){await reply('Error: '+e.message)}continue}
+  if(plugin){try{await plugin.execute({sock,from,m,reply,args,arg,command:cmd,body:text,OWNER,isOwner:isSudo,realOwner:isOwner,isSudo,senderId,senderNum,downloadContentFromMessage,commands,MENU,settings,askAI,askSearch})}catch(e){await reply('Weak connection, try again later')}continue}
   if(cmd==='menu'){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:MENU},{quoted:m})}catch{await reply(MENU)}continue}
   if(cmd==='ping'){const s=Date.now(),sent=await sock.sendMessage(from,{text:'*Testing...* 💨'},{quoted:m});
    await sock.sendMessage(from,{text:`*DA-LICCO-MD ${Date.now()-s}ms 💨*`,edit:sent.key}).catch(()=>reply(`${Date.now()-s}ms`));continue}
   if(cmd==='uptime'||cmd==='alive'){const sec=Math.floor(process.uptime());await reply(`🤖 Alive ⏱️ ${Math.floor(sec/3600)}h ${Math.floor(sec%3600/60)}m ${sec%60}s`);continue}
   if(['repo','sc','script','source'].includes(cmd)){await reply('💻 https://github.com/DaliccoSakhile09/Da-Licco-MD');continue}
   if(cmd==='owner'){await reply(`👑 Da Licco Sakhile\nhttps://wa.me/${OWNER}`);continue}
-  if(['botimage','botpic','botimg'].includes(cmd)){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:'🤖 *DA-LICCO MD*'},{quoted:m})}catch(e){await reply(e.message)}continue}
+  if(['botimage','botpic','botimg'].includes(cmd)){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:'🤖 *DA-LICCO MD*'},{quoted:m})}catch(e){await reply('Weak connection, try again later')}continue}
   if(cmd==='antilink'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}
    if(!arg){await reply(`Antilink: ${settings.antilink?'ON':'OFF'} (${settings.antilinkAction})\n.antilink warn/kick/off`);continue}
    settings.antilink=arg!=='off';settings.antilinkAction=arg==='kick'?'kick':'warn';saveSettingsFile();
@@ -280,20 +324,19 @@ async function startBot(number){
   if(cmd==='sticker'){const img=m.message.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage||m.message.imageMessage;
    if(img)await sock.sendMessage(from,{sticker:await dl(img,'image')},{quoted:m});else await reply('Reply image .sticker');continue}
   if(['google','search','g'].includes(cmd)){const q=args.slice(1).join(' ');if(!q){await reply('.google Da Licco');continue}
-   let ans=null;try{const r=await axios.get(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1`,{timeout:15000});ans=r.data?.AbstractText}catch{}
-   if(!ans)try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent('Answer briefly: '+q)}?model=mistral`,{timeout:20000});ans=r.data}catch{}
-   await reply(ans?`🔍 *${q}*\n\n${String(ans).slice(0,1500)}`:'❌ Nothing');continue}
+   const ans=await askSearch(q)||await askAI('Answer briefly: '+q);
+   await reply(ans?`🔍 *${q}*\n\n${ans}`:'Weak connection, try again later');continue}
   if(['imagine','draw','img'].includes(cmd)){const p=args.slice(1).join(' ');if(!p){await reply('.imagine lion');continue}
    try{const r=await axios.get(`https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=1024&height=1024&model=flux&nologo=true`,{responseType:'arraybuffer',timeout:90000});
-    await sock.sendMessage(from,{image:Buffer.from(r.data),caption:`🎨 ${p}`},{quoted:m})}catch{await reply('❌ Failed')}continue}
+    await sock.sendMessage(from,{image:Buffer.from(r.data),caption:`🎨 ${p}`},{quoted:m})}catch{await reply('Weak connection, try again later')}continue}
   if(['fb','facebook','ig','insta','instagram','tt','tiktok'].includes(cmd)){const url=args[1];if(!url){await reply(`.${cmd} link`);continue}
    const api=cmd.startsWith('f')?'fbdl':cmd.startsWith('i')?'igdl':'tiktok';
    try{const r=await axios.get(`https://adeel-xtech-api.onrender.com/api/${api}?url=${encodeURIComponent(url)}`,{timeout:60000});
-    const v=r.data?.result?.video||r.data?.result?.url||r.data?.video;if(v)await sock.sendMessage(from,{video:{url:v},caption:'📥 G4S'},{quoted:m});else await reply('❌ Failed');
-   }catch{await reply('❌ Failed')}continue}
+    const v=r.data?.result?.video||r.data?.result?.url||r.data?.video;if(v)await sock.sendMessage(from,{video:{url:v},caption:'📥 G4S'},{quoted:m});else await reply('Weak connection, try again later');
+   }catch{await reply('Weak connection, try again later')}continue}
   if(cmd==='ephoto'||cmd==='ephoto1'){const t=args.slice(1).join(' ');if(!t){await reply('.ephoto Da Licco');continue}
    try{const r=await axios.get(`https://image.pollinations.ai/prompt/${encodeURIComponent('neon text "'+t+'"')}?width=1024&height=512&model=flux&nologo=true`,{responseType:'arraybuffer',timeout:90000});
-    await sock.sendMessage(from,{image:Buffer.from(r.data),caption:'✨ EPHOTO'},{quoted:m})}catch{await reply('❌ Failed')}continue}
+    await sock.sendMessage(from,{image:Buffer.from(r.data),caption:'✨ EPHOTO'},{quoted:m})}catch{await reply('Weak connection, try again later')}continue}
  }catch(err){console.log('Handler:',err.message)}}});
  return sock;
 }

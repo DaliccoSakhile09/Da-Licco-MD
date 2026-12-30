@@ -1,104 +1,133 @@
-// commands/antistatus.js - ALL ANTISTATUS HERE, NOT IN INDEX
 const fs = require('fs');
+const path = require('path');
 
-const warnsMap = new Map();
+const FILE = path.join(__dirname, '..', 'data', 'antistatus.json');
+let settings = {};
+try { settings = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch {}
 
-function loadSettings() {
-  try {
-    const s = JSON.parse(fs.readFileSync('./settings.json'));
-    if (s.antistatus === undefined) s.antistatus = false;
-    if (!s.antistatusAction) s.antistatusAction = 'warn';
-    return s;
-  } catch {
-    return { antistatus: false, antistatusAction: 'warn' };
-  }
+function save() {
+  fs.mkdirSync(path.dirname(FILE), { recursive: true });
+  fs.writeFileSync(FILE, JSON.stringify(settings, null, 2));
+}
+function get(from) {
+  return settings[from] || { statusmention: 'off', gstatus: false };
 }
 
-function saveSettings(settings) {
-  try { fs.writeFileSync('./settings.json', JSON.stringify(settings, null, 2)); } catch {}
+function unwrap(message) {
+  return message?.ephemeralMessage?.message ||
+         message?.viewOnceMessage?.message ||
+         message?.viewOnceMessageV2?.message || message || {};
+}
+function isGroupStatus(m) {
+  const msg = unwrap(m.message);
+  return m.isGroupStatus === true || m.statusKind === 'group' ||
+    !!msg.groupStatusMessageV2 || !!m.message?.groupStatusMessageV2;
+}
+function isStatusMention(m) {
+  const msg = unwrap(m.message);
+  return !!msg.groupStatusMentionMessage || !!msg.statusMentionMessage;
+}
+
+async function adminInfo(sock, from, sender) {
+  const metadata = await sock.groupMetadata(from);
+  const botPhone = sock.user.id.split(':')[0] + '@s.whatsapp.net';
+  const botLid = sock.user.lid?.split(':')[0] + '@lid';
+  const find = (ids) => metadata.participants.find(p =>
+    ids.includes(p.id) || ids.includes(p.phoneNumber) || ids.includes(p.lid));
+  const bot = find([botPhone, botLid]);
+  const user = find([sender]);
+  return { botIsAdmin: !!bot?.admin, senderIsAdmin: !!user?.admin };
+}
+
+async function handle(sock, m) {
+  const from = m.key?.remoteJid;
+  const sender = m.key?.participant;
+  if (!from?.endsWith('@g.us') || !sender || m.key.fromMe) return false;
+
+  const config = get(from);
+  const gstatus = isGroupStatus(m);
+  const mention = !gstatus && isStatusMention(m);
+  if (!gstatus && !mention) return false;
+  if (gstatus && !config.gstatus) return true;
+  if (mention && config.statusmention === 'off') return true;
+
+  try {
+    const { botIsAdmin, senderIsAdmin } = await adminInfo(sock, from, sender);
+    if (!botIsAdmin || senderIsAdmin) return true; // only admins can delete
+
+    if (gstatus) {
+      await sock.sendMessage(from, { delete: m.key }, { groupStatus: true });
+      await sock.sendMessage(from, {
+        text: `⚠️ @${sender.split('@')[0]} group status is not allowed here.`,
+        mentions: [sender]
+      });
+    } else {
+      await sock.sendMessage(from, { delete: m.key });
+      if (config.statusmention === 'warn') {
+        await sock.sendMessage(from, {
+          text: `⚠️ @${sender.split('@')[0]} do not mention this group in your status.`,
+          mentions: [sender]
+        });
+      }
+      if (config.statusmention === 'kick') {
+        await sock.groupParticipantsUpdate(from, [sender], 'remove');
+      }
+    }
+  } catch (e) {
+    console.log('antistatus:', e.message);
+  }
+  return true; // never process status/mention as command
 }
 
 module.exports = {
   name: 'antistatus',
-  alias: ['antistat', 'as'],
+  alias: ['delgcstatus', 'delstatus'],
+  description: 'Anti status mention and anti group status',
+  category: 'group',
+  handle,
 
-  // ===== 1. TOGGLE - .antistatus on / warn / kick / off =====
-  async execute({ reply, isOwner, args }) {
-    if (!isOwner) return reply('❌ Owner only 👑');
+  async execute({ sock, from, m, reply, body }) {
+    if (!from.endsWith('@g.us')) return;
+    const args = String(body || '').trim().split(/\s+/).slice(1)
+      .map(a => a.toLowerCase());
+    const config = get(from);
 
-    const settings = loadSettings();
-    const val = args[1]?.toLowerCase();
-
-    if (val === 'on' || val === 'warn') {
-      settings.antistatus = true;
-      settings.antistatusAction = 'warn';
-      saveSettings(settings);
-      return reply('✅ Antistatus ON - WARN MODE 📱\n1st status = Delete + Warn\n2nd status = Delete + Kick\nBot must be admin.\n\nTry .help for more info.');
-    }
-    if (val === 'kick') {
-      settings.antistatus = true;
-      settings.antistatusAction = 'kick';
-      saveSettings(settings);
-      return reply('✅ Antistatus ON - KICK MODE 📱\n1st status = Delete + Kick instantly!\nBot must be admin.\n\nTry .help for more info.');
-    }
-    if (val === 'off') {
-      settings.antistatus = false;
-      saveSettings(settings);
-      return reply('❌ Antistatus OFF\n\nTry .help for more info.');
-    }
-    return reply(`📱 Antistatus: ${settings.antistatus ? 'ON ✅ (' + settings.antistatusAction + ')' : 'OFF ❌'}\n.antistatus on / warn / kick / off\n\nTry .help for more info.`);
-  },
-
-  // ===== 2. CHECK - RUNS ON EVERY GROUP MESSAGE, SAME AS ANTILINK =====
-  // This is called from index, but ALL logic lives here in commands/
-  async check({ sock, from, m, sender, isGroup, isOwner, body, reply, PREFIX, downloadContentFromMessage }) {
-    // ===== KING MOVE - ANTISTATUS + ANTIVV = BIG FRIENDS =====
-    // Index already calls antistatus.check() on EVERY group message.
-    // So antivv borrows this connection - NO index touch needed.
-    // This runs BEFORE antistatus OFF check, so antivv works even if antistatus is OFF.
-    try {
-      const av = require('./antivv');
-      if (av?.check) await av.check({ sock, m, downloadContentFromMessage });
-    } catch(e){ console.log('Antivv friend call failed', e.message); }
-    // ===== END KING MOVE =====
-
-    if (!isGroup || isOwner) return false;
-    if (body && body.startsWith(PREFIX)) return false;
-
-    const settings = loadSettings();
-    if (!settings.antistatus) return false;
-
-    // Group status = viewOnce image/video, or status participant
-    const isGroupStatus = m.message?.imageMessage?.viewOnce || m.message?.videoMessage?.viewOnce || m.key.participant?.includes('status');
-    if (!isGroupStatus) return false;
-
-    // Bot MUST be admin - just like antilink
-    let botIsAdmin = false;
-    try {
-      const meta = await sock.groupMetadata(from);
-      const bp = meta.participants.find(p => p.id === sock.user.id);
-      botIsAdmin = bp?.admin === 'admin' || bp?.admin === 'superadmin';
-    } catch {}
-
-    if (!botIsAdmin) {
-      await reply('⚠️ Antistatus is ON but I am NOT admin, so I cannot delete status. Make me admin bro 👑');
-      return true;
+    if (!args.length) {
+      return reply(
+        `🛡️ *ANTISTATUS*\n\n` +
+        `Status mention: *${config.statusmention}*\n` +
+        `Group status: *${config.gstatus ? 'delete + warn' : 'off'}*\n\n` +
+        `.antistatus statusmention delete/warn/kick/off\n` +
+        `.antistatus gstatus on/off\n` +
+        `.antistatus off`
+      );
     }
 
-    // Delete status
-    await sock.sendMessage(from, { delete: m.key }).catch(() => {});
-
-    const warnKey = `${from}-${sender}-status`;
-    const warns = (warnsMap.get(warnKey) || 0) + 1;
-    warnsMap.set(warnKey, warns);
-
-    if (settings.antistatusAction === 'kick' || warns >= 2) {
-      warnsMap.delete(warnKey);
-      await sock.sendMessage(from, { text: `🚨 @${sender.split('@')[0]} posted status ${warns}x - KICKED! 📱\n\nNo status in this group.`, mentions: [sender] }).catch(() => {});
-      await sock.groupParticipantsUpdate(from, [sender], 'remove').catch(() => {});
-    } else {
-      await sock.sendMessage(from, { text: `⚠️ *ANTISTATUS WARNING 1/2* ⚠️\n\n@${sender.split('@')[0]} Don't post status here!\nNext status = KICK 📱\n\n📍 Richards Bay x G4S`, mentions: [sender] }).catch(() => {});
+    const turningOn = args[0] !== 'off' &&
+      !(args[1] === 'off');
+    if (turningOn) {
+      const { botIsAdmin } = await adminInfo(sock, from, m.key.participant);
+      if (!botIsAdmin) {
+        return reply('❌ Make me admin first, only admins can delete group status');
+      }
     }
-    return true;
+
+    if (args[0] === 'off') {
+      settings[from] = { statusmention: 'off', gstatus: false };
+    } else if (['statusmention', 'mention'].includes(args[0])) {
+      if (!['delete', 'warn', 'kick', 'off'].includes(args[1])) return;
+      settings[from] = { ...config, statusmention: args[1] };
+    } else if (['gstatus', 'gcstatus', 'groupstatus'].includes(args[0])) {
+      if (!['on', 'off'].includes(args[1])) return;
+      settings[from] = { ...config, gstatus: args[1] === 'on' };
+    } else return;
+
+    save();
+    const c = get(from);
+    return reply(
+      `✅ *ANTISTATUS UPDATED*\n\n` +
+      `Status mention: *${c.statusmention}*\n` +
+      `Group status: *${c.gstatus ? 'delete + warn' : 'off'}*`
+    );
   }
 };

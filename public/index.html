@@ -1,49 +1,72 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DA-LICCO MD</title>
+<title>DA-LICCO MD - Ultra Pairing</title>
 <style>
+:root{--a:#2563eb;--b:#a855f7;--glow:#a855f7}
+body.red{--a:#dc2626;--b:#f97316;--glow:#ef4444}
+body.green{--a:#16a34a;--b:#06b6d4;--glow:#22c55e}
+body.gold{--a:#b45309;--b:#facc15;--glow:#facc15}
 *{margin:0;padding:0;box-sizing:border-box;font-family:Inter,system-ui,Arial,sans-serif}
-body{background:radial-gradient(600px 400px at 20% 0%,#312e81,transparent),radial-gradient(600px 400px at 90% 20%,#701a75,transparent),#070310;color:#fff;padding:86px 16px 30px;min-height:100vh}
-.topbar{position:fixed;inset:0 0 auto;z-index:100;background:rgba(7,3,16,.88);backdrop-filter:blur(14px);display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #ffffff22}
-.logo-txt{font-weight:950}.grad{background:linear-gradient(90deg,#60a5fa,#c084fc);-webkit-background-clip:text;color:transparent}
-.menu-btn{width:46px;height:46px;border:0;border-radius:13px;background:linear-gradient(135deg,#2563eb,#a855f7);color:#fff;font-size:23px;box-shadow:0 8px 24px #a855f766;cursor:pointer}
+body{background:radial-gradient(700px 450px at 15% 0%,color-mix(in srgb,var(--a) 55%,transparent),transparent),radial-gradient(700px 450px at 90% 25%,color-mix(in srgb,var(--b) 45%,transparent),transparent),#070310;color:#fff;padding:82px 16px 34px;min-height:100vh;overflow-x:hidden}
+.topbar{position:fixed;inset:0 0 auto;z-index:100;background:rgba(7,3,16,.85);backdrop-filter:blur(16px);display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-bottom:1px solid #ffffff22}
+.logo-txt{font-weight:950}.grad{background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;color:transparent;filter:brightness(1.5)}
+.pills{display:flex;gap:8px}.pill{border:1px solid #ffffff33;background:#ffffff14;color:#fff;padding:9px 12px;border-radius:999px;font-weight:900;font-size:13px;cursor:pointer;backdrop-filter:blur(10px)}
+.menu-btn{background:linear-gradient(135deg,var(--a),var(--b));border:0;box-shadow:0 8px 24px color-mix(in srgb,var(--glow) 60%,transparent)}
 .overlay{position:fixed;inset:0;background:#000a;display:none;z-index:150}.overlay.show{display:block}
-.sidemenu{position:fixed;top:0;right:-300px;width:275px;height:100%;overflow:auto;background:#0f0a24f5;backdrop-filter:blur(16px);z-index:200;transition:.3s;padding:22px;border-left:1px solid #ffffff22}.sidemenu.open{right:0}
-.sidemenu h3{margin-bottom:6px}.sidemenu .small{margin-bottom:16px}
+.sidemenu{position:fixed;top:0;right:-305px;width:278px;height:100%;overflow:auto;background:rgba(15,10,36,.96);backdrop-filter:blur(18px);z-index:200;transition:.3s;padding:22px;border-left:1px solid #ffffff22}.sidemenu.open{right:0}
 .sidemenu a{display:block;color:#fff;text-decoration:none;background:#ffffff10;border:1px solid #ffffff1f;padding:14px;border-radius:14px;margin:9px 0;font-weight:850;font-size:14px}
-.menu-info{background:#00000044;border:1px solid #ffffff1f;border-radius:14px;padding:14px;margin:14px 0;font-size:13px;line-height:1.8;color:#c7d2fe}
-.close-btn{width:100%;padding:13px;border-radius:14px;border:1px solid #ffffff33;background:transparent;color:#fff;font-weight:900;cursor:pointer}
-.wrap{max-width:460px;margin:auto}.hidden{display:none}
-.card{background:linear-gradient(180deg,#ffffff14,#ffffff08);border:1px solid #ffffff22;border-radius:24px;padding:26px 22px;margin-bottom:18px;box-shadow:0 20px 50px #0008;text-align:center}
-.avatar{width:104px;height:104px;margin:auto;border-radius:50%;display:grid;place-items:center;font-size:50px;background:linear-gradient(135deg,#2563eb,#a855f7);border:3px solid #fff;box-shadow:0 0 0 8px #a855f733,0 0 40px #a855f7aa}
-h1{font-size:38px;margin:16px 0 8px;font-weight:950}h2{font-size:24px;margin-bottom:14px;font-weight:950;text-align:left}
-.sub{color:#c7d2fe;line-height:1.65}.small{color:#a5b4fc;font-size:13px;line-height:1.6}
-.badge{display:inline-flex;gap:8px;align-items:center;background:#22c55e22;border:1px solid #22c55e66;color:#86efac;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:900;margin:14px 0}
-.dot{width:8px;height:8px;background:#4ade80;border-radius:50%;box-shadow:0 0 12px #4ade80}
-.btn{display:block;width:100%;padding:17px;border-radius:16px;border:0;margin-top:12px;background:linear-gradient(90deg,#2563eb,#9333ea);color:#fff;text-decoration:none;font-weight:950;font-size:16px;box-shadow:0 12px 28px #9333ea55;cursor:pointer}
-.btn-green{background:linear-gradient(90deg,#16a34a,#22c55e);box-shadow:0 12px 28px #22c55e44}
-.btn-outline{background:#ffffff10;border:1px solid #ffffff2a;box-shadow:none}
+.menu-info{background:#0007;border:1px solid #ffffff1f;border-radius:14px;padding:14px;margin:14px 0;font-size:13px;line-height:1.85;color:#c7d2fe}
+.close-btn{width:100%;padding:13px;border-radius:14px;border:1px solid #ffffff33;background:transparent;color:#fff;font-weight:900}
+.wrap{max-width:470px;margin:auto}.hidden{display:none}
+.card{background:linear-gradient(180deg,#ffffff1c,#ffffff08);border:1px solid #ffffff2b;border-radius:26px;padding:26px 22px;margin-bottom:18px;text-align:center;box-shadow:0 24px 55px #000a,inset 0 1px 0 #ffffff33;backdrop-filter:blur(14px);transform:perspective(900px) rotateX(1deg);transition:.25s}
+.card:active{transform:scale(.99)}
+.bubble{display:inline-block;background:#fff;color:#111;padding:10px 16px;border-radius:999px;font-weight:900;font-size:14px;position:relative;margin-bottom:16px;box-shadow:0 10px 25px #0008}
+.bubble:after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:9px solid transparent;border-top-color:#fff;border-bottom:0}
+.avatar{width:108px;height:108px;margin:auto;border-radius:50%;display:grid;place-items:center;font-size:52px;background:linear-gradient(135deg,var(--a),var(--b));border:3px solid #fff;box-shadow:0 0 0 9px color-mix(in srgb,var(--glow) 22%,transparent),0 0 45px var(--glow)}
+h1{font-size:40px;margin:16px 0 6px;font-weight:950;letter-spacing:.5px;text-shadow:0 0 28px color-mix(in srgb,var(--glow) 65%,transparent)}
+h2{font-size:24px;margin-bottom:14px;font-weight:950;text-align:left}
+.sub{color:#dbeafe;line-height:1.65}.small{color:#a5b4fc;font-size:13px;line-height:1.6}
+.badge{display:inline-flex;gap:8px;align-items:center;background:#22c55e22;border:1px solid #22c55e77;color:#86efac;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:950;margin:14px 0;letter-spacing:.6px}
+.dot{width:8px;height:8px;background:#4ade80;border-radius:50%;box-shadow:0 0 14px #4ade80;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.5);opacity:.6}}
+.btn{display:block;width:100%;padding:17px;border-radius:17px;border:0;margin-top:12px;background:linear-gradient(90deg,var(--a),var(--b));color:#fff;text-decoration:none;font-weight:950;font-size:16px;box-shadow:0 14px 32px color-mix(in srgb,var(--glow) 50%,transparent),inset 0 1px 0 #fff6;cursor:pointer}
+.btn:active{transform:translateY(2px) scale(.99)}
+.btn-green{background:linear-gradient(90deg,#16a34a,#22c55e);box-shadow:0 14px 32px #22c55e55}
+.btn-outline{background:#ffffff12;border:1px solid #ffffff2e;box-shadow:none}
 .btn-red{background:linear-gradient(90deg,#dc2626,#ef4444)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.stat{background:#0006;border:1px solid #ffffff1a;border-radius:16px;padding:14px 6px}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:#a5b4fc;font-weight:800}
-.skills{display:flex;flex-wrap:wrap;gap:9px}.skill{padding:10px 13px;border-radius:999px;background:#2563eb26;border:1px solid #60a5fa55;font-weight:850;font-size:13px}
-.project{text-align:left;background:#0006;border:1px solid #ffffff1f;border-radius:18px;padding:18px;margin-top:12px}.project p{color:#c7d2fe;font-size:14px;line-height:1.55;margin:7px 0 12px}.project a{color:#93c5fd;font-weight:950;text-decoration:none}.live{color:#86efac;font-size:11px;font-weight:950}
-.box{text-align:left;background:#0006;border:1px solid #ffffff1f;border-radius:16px;padding:16px;margin-top:12px;line-height:1.8;color:#dbeafe;font-size:14px}
-label{display:block;text-align:left;font-weight:900;margin-bottom:8px}
-.input-box{display:flex;background:#0b0620;border:2px solid #4338ca;border-radius:16px;overflow:hidden}.input-box span{padding:16px;color:#60a5fa;font-weight:950}.input-box input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font-size:18px;font-weight:900}
-.code{font-size:34px;letter-spacing:7px;font-weight:950;background:#1e1b4b;border:2px dashed #a78bfa;padding:18px;border-radius:16px;margin-top:16px}
-.footer{color:#a5b4fc;font-size:13px;line-height:1.8;margin-top:18px}
+.node,.status,.vip{text-align:left;border-radius:19px;padding:17px;margin-top:14px;border:1px solid #ffffff26;background:#0007;box-shadow:inset 0 1px 0 #fff2}
+.node select{width:100%;margin-top:11px;padding:14px;border-radius:13px;background:#171033;color:#fff;border:1px solid #ffffff33;font-weight:900}
+.status{border-color:#22c55e66;background:#052e1688}.vip{border-color:#facc1588;background:linear-gradient(135deg,#451a03cc,#713f12aa)}
+.vip b{color:#fde68a}.tag{float:right;background:#facc15;color:#111;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:950}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0}
+.step{background:#0007;border:1px solid #ffffff22;border-radius:16px;padding:13px 6px;font-size:12px;font-weight:850;color:#dbeafe}
+.step i{display:grid;place-items:center;width:30px;height:30px;margin:0 auto 7px;border-radius:50%;background:linear-gradient(135deg,var(--a),var(--b));font-style:normal;color:#fff;box-shadow:0 0 18px var(--glow)}
+label{display:block;text-align:left;font-weight:950;margin:6px 0 8px}
+.input-box{display:flex;background:#07031add;border:2px solid color-mix(in srgb,var(--b) 70%,white);border-radius:17px;overflow:hidden;box-shadow:0 0 24px color-mix(in srgb,var(--glow) 35%,transparent)}
+.input-box span{padding:17px;color:#93c5fd;font-weight:950}.input-box input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font-size:19px;font-weight:950}
+.codebox{margin-top:16px;border:2px dashed #ffffff55;border-radius:17px;padding:20px;color:#c7d2fe;font-weight:850;background:#0006}
+.code{font-size:35px;letter-spacing:7px;font-weight:950;color:#fff}
+.warn{margin-top:14px;text-align:left;background:#450a0a99;border:1px solid #ef444477;border-radius:16px;padding:15px;font-size:13px;line-height:1.65;color:#fecaca}
+.box{text-align:left;background:#0007;border:1px solid #ffffff22;border-radius:17px;padding:16px;margin-top:12px;line-height:1.85;color:#dbeafe;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.stat{background:#0007;border:1px solid #ffffff1f;border-radius:16px;padding:14px 6px}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:#a5b4fc;font-weight:850}
+.skills{display:flex;flex-wrap:wrap;gap:9px}.skill{padding:10px 13px;border-radius:999px;background:color-mix(in srgb,var(--a) 25%,transparent);border:1px solid color-mix(in srgb,var(--b) 60%,white);font-weight:850;font-size:13px}
+.project{text-align:left;background:#0007;border:1px solid #ffffff22;border-radius:19px;padding:18px;margin-top:12px}.project p{color:#c7d2fe;font-size:14px;line-height:1.55;margin:7px 0 12px}.project a{color:#93c5fd;font-weight:950;text-decoration:none}.live{color:#86efac;font-size:11px;font-weight:950}
+.footer{color:#a5b4fc;font-size:13px;line-height:1.85;margin-top:18px}
 </style></head><body>
 
 <header class="topbar">
   <div class="logo-txt">DA-LICCO <span class="grad">MD 👑</span></div>
-  <button class="menu-btn" onclick="toggleMenu()" aria-label="Menu">☰</button>
+  <div class="pills">
+    <button class="pill" onclick="toggleLang()" id="langBtn">🌐 EN</button>
+    <button class="pill" onclick="changeTheme()">🎨 Theme</button>
+    <button class="pill menu-btn" onclick="toggleMenu()">☰</button>
+  </div>
 </header>
 
 <div class="overlay" id="overlay" onclick="toggleMenu()"></div>
 <nav class="sidemenu" id="sidemenu">
-  <h3>DA-LICCO <span class="grad">MENU</span></h3>
-  <p class="small">I build. I protect.</p>
+  <h3>DA-LICCO <span class="grad">MENU</span></h3><p class="small">I build. I protect.</p>
   <a href="#" onclick="go('main');return false">🏠 Main Page</a>
   <a href="#" onclick="go('pairing');return false">🔗 Pairing Site - Get Code</a>
   <a href="#" onclick="go('portfolio');return false">👑 View Portfolio</a>
@@ -52,63 +75,66 @@ label{display:block;text-align:left;font-weight:900;margin-bottom:8px}
   <a href="https://whatsapp.com/channel/0029VbEGWN1DTkJw4i7ry919" target="_blank">📢 WhatsApp Channel</a>
   <a href="https://dalicco-confessions.onrender.com" target="_blank">💜 Ink & Thoughts</a>
   <a href="#" onclick="go('safety');return false">🛡️ Safety Hub</a>
-  <div class="menu-info">
-    <b style="color:#fff">👑 Owner:</b> Da Licco Sakhile<br>
-    <b style="color:#fff">📱 Help:</b> +27786436908<br>
-    <span style="color:#facc15">WhatsApp only, no calls</span><br>
-    <b style="color:#fff">🆔 Tag:</b> dalicco_sakhile1<br>
-    <b style="color:#fff">📅 Created:</b> 14 December 2026<br>
-    <b style="color:#fff">🤖 Status:</b> Online • Public Bot
-  </div>
+  <div class="menu-info"><b style="color:#fff">👑 Owner:</b> Da Licco Sakhile<br><b style="color:#fff">📱 Help:</b> +27786436908<br><span style="color:#facc15">WhatsApp only, no calls</span><br><b style="color:#fff">🆔 Tag:</b> dalicco_sakhile1<br><b style="color:#fff">📅 Created:</b> 14 December 2026<br><b style="color:#fff">🤖 Status:</b> Online • Public Bot</div>
   <button class="close-btn" onclick="toggleMenu()">Close ✕</button>
 </nav>
 
 <main class="wrap">
+<!-- MAIN -->
+<section id="page-main"><div class="card">
+  <div class="bubble" id="bubble1">Hello! Welcome 👋</div>
+  <div class="avatar">🤖</div>
+  <h1>DA-LICCO <span class="grad">MD</span></h1>
+  <p class="sub"><b>● ULTRA PAIRING SYSTEM</b><br>Young Developer • I build. I protect.</p>
+  <div class="badge"><span class="dot"></span> ONLINE • PUBLIC BOT</div>
+  <a class="btn" href="#" onclick="showPage('pairing');return false">🔗 GET CODE</a>
+  <a class="btn btn-outline" href="#" onclick="showPage('portfolio');return false">👑 VIEW PORTFOLIO</a>
+  <a class="btn btn-green" href="https://whatsapp.com/channel/0029VbEGWN1DTkJw4i7ry919" target="_blank">📢 JOIN CHANNEL</a>
+  <div class="stats"><div class="stat"><b>4+</b><span>PROJECTS</span></div><div class="stat"><b>24/7</b><span>ONLINE</span></div><div class="stat"><b>2026</b><span>EST. 14 DEC</span></div></div>
+  <div class="footer">Created <b>14 December 2026</b><br>Powered by <b>DA LICCO SAKHILE</b> 👑</div>
+</div></section>
 
-<!-- 1. MAIN PAGE -->
-<section id="page-main">
-  <div class="card">
-    <div class="avatar">🤖</div>
-    <h1>DA-LICCO <span class="grad">MD</span></h1>
-    <p class="sub"><b>Young Developer</b><br>I build WhatsApp bots, pairing sites & safety tools.</p>
-    <div class="badge"><span class="dot"></span> ONLINE • PUBLIC BOT</div>
-    <a class="btn" href="#" onclick="showPage('pairing');return false">🔗 GET CODE</a>
-    <a class="btn btn-outline" href="#" onclick="showPage('portfolio');return false">👑 VIEW PORTFOLIO</a>
-    <a class="btn btn-green" href="https://whatsapp.com/channel/0029VbEGWN1DTkJw4i7ry919" target="_blank">📢 JOIN CHANNEL</a>
-    <div class="stats">
-      <div class="stat"><b>4+</b><span>PROJECTS</span></div>
-      <div class="stat"><b>24/7</b><span>ONLINE</span></div>
-      <div class="stat"><b>2026</b><span>EST. 14 DEC</span></div>
-    </div>
-    <div class="footer">Created <b>14 December 2026</b><br>Powered by <b>DA LICCO SAKHILE</b> 👑</div>
+<!-- PAIRING -->
+<section id="page-pairing" class="hidden"><div class="card">
+  <div class="bubble" id="bubble2">Hello! Put your number 👋</div>
+  <div class="avatar">🤖</div>
+  <h1>DA-LICCO <span class="grad">MD</span></h1>
+  <p class="sub"><b>● ULTRA PAIRING SYSTEM</b></p>
+  <div class="badge"><span class="dot"></span> ONLINE • PUBLIC BOT</div>
+
+  <div class="node"><b>🖥️ Select Deployment Node</b><br><span class="small">Choose a server before pairing</span>
+    <select id="node"><option>SERVER 1 - Main • Active</option><option>SERVER 2 - Backup • Active</option><option>SERVER 3 - Fast • Active</option></select>
   </div>
-</section>
-
-<!-- 2. PAIRING SITE -->
-<section id="page-pairing" class="hidden">
-  <div class="card">
-    <div class="avatar">🔗</div>
-    <h1>Pairing <span class="grad">Site</span></h1>
-    <p class="sub">Link your WhatsApp with an 8-digit code</p>
-    <div class="badge"><span class="dot"></span> ONLINE • PUBLIC BOT</div>
-    <label>Enter WhatsApp number</label>
-    <div class="input-box"><span>+</span><input id="number" type="tel" placeholder="27744724609"></div>
-    <button class="btn" id="btn" onclick="getCode()">GET CODE</button>
-    <button class="btn btn-red" onclick="clearAndPair()">🗑️ CLEAR & RE-PAIR IF STUCK</button>
-    <div id="result"></div>
-    <div class="box"><b>How to link:</b><br>1. Enter number & tap Get Code<br>2. Copy the 8-digit code<br>3. WhatsApp → Linked Devices → Link with phone number<br>4. Paste quickly, code expires fast<br><br>⚠️ Never share your code with anyone.</div>
-    <a class="btn btn-green" href="https://wa.me/27786436908" target="_blank">🆘 HELP - CHAT OWNER</a>
-    <a class="btn btn-outline" href="#" onclick="showPage('main');return false">← Back to Main Page</a>
-    <div class="footer">Owner: <b>+27786436908</b> • WhatsApp only<br>Created 14 December 2026</div>
+  <div class="status"><b>🛡️ <span id="serverName">SERVER 1</span></b><br><span class="small" style="color:#86efac">● Connection is ready</span></div>
+  <div class="vip"><span class="tag">VIP</span><b>👑 VIP Access Zone</b><br><span class="small">Faster support, priority help & early updates from owner.</span>
+    <a class="btn" style="background:linear-gradient(90deg,#b45309,#facc15);color:#111" href="https://wa.me/27786436908" target="_blank">⭐ CONTACT OWNER FOR VIP</a>
   </div>
-</section>
 
-<!-- 3. PORTFOLIO -->
+  <div class="steps">
+    <div class="step"><i>1</i>Enter Number</div>
+    <div class="step"><i>2</i>Get Code</div>
+    <div class="step"><i>3</i>Link WhatsApp</div>
+  </div>
+
+  <label>📱 Enter WhatsApp Number</label>
+  <div class="input-box"><span>+</span><input id="number" type="tel" placeholder="27744724609"></div>
+  <button class="btn" id="btn" onclick="getCode()">⚡ GENERATE PAIR CODE</button>
+  <button class="btn btn-red" onclick="clearAndPair()">🗑️ CLEAR & RE-PAIR IF STUCK</button>
+  <div id="result"><div class="codebox">Your pairing code will appear here</div></div>
+
+  <div class="warn">🔒 <b>Warning:</b> Link only your own number. Never share your pairing code, OTP or PIN with anyone.</div>
+  <a class="btn btn-green" href="https://wa.me/27786436908" target="_blank">🆘 HELP - CHAT OWNER</a>
+  <a class="btn btn-outline" href="#" onclick="showPage('main');return false">← Back to Main Page</a>
+  <div class="footer">Owner <b>+27786436908</b> • WhatsApp only<br>Created 14 December 2026</div>
+</div></section>
+
+<!-- PORTFOLIO -->
 <section id="page-portfolio" class="hidden">
   <div class="card">
+    <div class="bubble">Hello! I'm Da Licco 👋</div>
     <div class="avatar">👑</div>
     <h1>DA-LICCO <span class="grad">MD</span></h1>
-    <p class="sub"><b>Young Developer</b><br>I build. I break. I rebuild better.</p>
+    <p class="sub"><b>Young Developer</b><br>I build. I protect.</p>
     <div class="badge"><span class="dot"></span> DEVELOPER, NOT JUST A USER</div>
     <a class="btn" href="#" onclick="showPage('pairing');return false">🔗 GET CODE</a>
     <a class="btn btn-green" href="https://whatsapp.com/channel/0029VbEGWN1DTkJw4i7ry919" target="_blank">📢 JOIN MY CHANNEL</a>
@@ -116,28 +142,20 @@ label{display:block;text-align:left;font-weight:900;margin-bottom:8px}
 
   <div class="card" id="about">
     <h2>About <span class="grad">Me</span></h2>
-    <p class="sub" style="text-align:left">I'm Da Licco. I build WhatsApp MD bots, pairing sites and safety tools. I don't copy, I create. I care about privacy and protecting users from bad bots.</p>
+    <p class="sub" style="text-align:left">I'm <b style="color:#fff">Da Licco Sakhile</b>, a young developer specialising in WhatsApp automation, pairing systems and digital safety tools.<br><br>I build fast, reliable and user-friendly solutions, with a strong focus on privacy and protection.<br><br>My goal is simple: <b style="color:#fff">create technology that helps people, not harms them.</b></p>
     <div style="height:16px"></div>
     <div class="skills"><span class="skill">JavaScript</span><span class="skill">Node.js</span><span class="skill">WhatsApp MD</span><span class="skill">HTML / CSS</span><span class="skill">Pairing Sites</span><span class="skill">Safety Tools</span></div>
-    <div class="box">
-      <b>👑 Name:</b> Da Licco Sakhile<br>
-      <b>🆔 Tag:</b> dalicco_sakhile1<br>
-      <b>📅 Date Created:</b> 14 December 2026<br>
-      <b>📱 WhatsApp:</b> +27786436908<br>
-      <span style="color:#facc15">⚠️ WhatsApp only, no calls</span>
-    </div>
+    <div class="box"><b>👑 Name:</b> Da Licco Sakhile<br><b>🆔 Tag:</b> dalicco_sakhile1<br><b>📅 Date Created:</b> 14 December 2026<br><b>📱 WhatsApp:</b> +27786436908<br><span style="color:#facc15">⚠️ WhatsApp only, no calls</span></div>
   </div>
 
-  <div class="card">
-    <h2>My <span class="grad">Projects</span></h2>
+  <div class="card"><h2>My <span class="grad">Projects</span></h2>
     <div class="project"><span class="live">● LIVE</span><br><b>🤖 DA-LICCO MD Bot</b><p>Public WhatsApp bot with protection and useful commands.</p><a href="#" onclick="showPage('pairing');return false">Pair now →</a></div>
     <div class="project"><span class="live">● LIVE</span><br><b>🔗 Pairing Site</b><p>Get your 8-digit pairing code in seconds.</p><a href="#" onclick="showPage('pairing');return false">Open pairing →</a></div>
     <div class="project"><span class="live">● LIVE</span><br><b>💜 Ink & Thoughts</b><p>Anonymous confessions. No name, no number.</p><a href="https://dalicco-confessions.onrender.com" target="_blank">Confess now →</a></div>
     <div class="project"><span class="live">● LIVE</span><br><b>🛡️ Safety Hub</b><p>Spot bad bots and protect your WhatsApp.</p><a href="#" onclick="showPage('safety');return false">Open Safety Hub →</a></div>
   </div>
 
-  <div class="card">
-    <h2>Contact <span class="grad">Owner</span></h2>
+  <div class="card"><h2>Contact <span class="grad">Owner</span></h2>
     <p class="sub">Need help? Chat me direct.</p>
     <a class="btn btn-green" href="https://wa.me/27786436908" target="_blank">💬 CHAT OWNER +27786436908</a>
     <a class="btn btn-outline" href="#" onclick="showPage('main');return false">← Back to Main Page</a>
@@ -146,40 +164,43 @@ label{display:block;text-align:left;font-weight:900;margin-bottom:8px}
 </section>
 
 <!-- SAFETY -->
-<section id="page-safety" class="hidden">
-  <div class="card">
-    <div class="avatar">🛡️</div><h1>Safety <span class="grad">Hub</span></h1>
-    <p class="sub">Stay safe from bad bots & scammers</p>
-    <div class="box" style="border-color:#ef444488">🚨 Never share your WhatsApp code, OTP or PIN. No real bot will ask for it.</div>
-    <div class="box">✅ Turn on 2-Step Verification<br>✅ Check Linked Devices weekly<br>✅ Never share pairing codes<br>✅ Only trusted group admins</div>
-    <a class="btn btn-green" href="https://wa.me/27786436908" target="_blank">🆘 HELP - CHAT OWNER</a>
-    <a class="btn btn-outline" href="#" onclick="showPage('main');return false">← Back to Main Page</a>
-  </div>
-</section>
-
+<section id="page-safety" class="hidden"><div class="card">
+  <div class="bubble">Stay safe online 🛡️</div><div class="avatar">🛡️</div>
+  <h1>Safety <span class="grad">Hub</span></h1><p class="sub">Stay safe from bad bots & scammers</p>
+  <div class="warn">🚨 Never share your WhatsApp code, OTP or PIN. No real bot will ask for it.</div>
+  <div class="box">✅ Turn on 2-Step Verification<br>✅ Check Linked Devices weekly<br>✅ Never share pairing codes<br>✅ Only trusted group admins</div>
+  <a class="btn btn-green" href="https://wa.me/27786436908" target="_blank">🆘 HELP - CHAT OWNER</a>
+  <a class="btn btn-outline" href="#" onclick="showPage('main');return false">← Back to Main Page</a>
+</div></section>
 </main>
+
 <script>
 const pages=['main','pairing','portfolio','safety'];
 function toggleMenu(){sidemenu.classList.toggle('open');overlay.classList.toggle('show')}
-function showPage(name){pages.forEach(p=>document.getElementById('page-'+p).classList.toggle('hidden',p!==name));scrollTo({top:0,behavior:'smooth'})}
-function go(name,anchor){showPage(name);toggleMenu();if(anchor)setTimeout(()=>document.getElementById(anchor).scrollIntoView({behavior:'smooth'}),100)}
+function showPage(n){pages.forEach(p=>document.getElementById('page-'+p).classList.toggle('hidden',p!==n));scrollTo({top:0,behavior:'smooth'})}
+function go(n,a){showPage(n);toggleMenu();if(a)setTimeout(()=>document.getElementById(a).scrollIntoView({behavior:'smooth'}),100)}
+let themes=['','red','green','gold'],ti=0;
+function changeTheme(){ti=(ti+1)%themes.length;document.body.className=themes[ti]}
+let zu=false;
+function toggleLang(){zu=!zu;langBtn.textContent=zu?'🌐 ZU':'🌐 EN';bubble1.textContent=zu?'Sawubona! Ngiyakwamukela 👋':'Hello! Welcome 👋';bubble2.textContent=zu?'Sawubona! Faka inombolo yakho 👋':'Hello! Put your number 👋'}
+node.onchange=()=>serverName.textContent=node.value.split(' -')[0];
 async function clearAndPair(){
-  const num=document.getElementById('number').value.trim(),r=document.getElementById('result');
-  if(!num)return r.innerHTML='<p style="color:#f87171;font-weight:900;margin-top:14px">Enter your number first</p>';
-  r.innerHTML='<p style="color:#facc15;font-weight:900;margin-top:14px">Clearing stuck session...</p>';
+  const num=number.value.trim(),r=result;
+  if(!num)return r.innerHTML='<div class="codebox" style="color:#f87171">Enter your number first</div>';
+  r.innerHTML='<div class="codebox" style="color:#facc15">Clearing stuck session...</div>';
   try{await fetch('/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})});await new Promise(x=>setTimeout(x,1500));getCode()}
-  catch(e){r.innerHTML='<p style="color:#f87171;font-weight:900;margin-top:14px">Clear failed, try again</p>'}
+  catch(e){r.innerHTML='<div class="codebox" style="color:#f87171">Clear failed, try again</div>'}
 }
 async function getCode(){
-  const num=document.getElementById('number').value.trim(),b=document.getElementById('btn'),r=document.getElementById('result');
-  if(!num)return r.innerHTML='<p style="color:#f87171;font-weight:900;margin-top:14px">Enter your number first</p>';
-  b.textContent='GENERATING...';b.disabled=true;r.innerHTML='<p class="small" style="margin-top:14px">Please wait...</p>';
+  const num=number.value.trim(),b=btn,r=result;
+  if(!num)return r.innerHTML='<div class="codebox" style="color:#f87171">Enter your number first</div>';
+  b.textContent='⚡ GENERATING...';b.disabled=true;r.innerHTML='<div class="codebox">Please wait...</div>';
   try{
     const d=await(await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})})).json();
-    r.innerHTML=d.code?'<div class="code">'+d.code+'</div><p class="small" style="margin-top:10px">Copy now → WhatsApp → Linked Devices → Link with phone number</p>'
-      :'<p style="color:#f87171;font-weight:900;margin-top:14px">'+(d.error||d.success||'Failed, try again')+'</p>';
-  }catch(e){r.innerHTML='<p style="color:#f87171;font-weight:900;margin-top:14px">Connection error, try again</p>'}
-  b.textContent='GET CODE';b.disabled=false;
+    r.innerHTML=d.code?'<div class="codebox"><div class="code">'+d.code+'</div><p class="small" style="margin-top:10px">Copy now → WhatsApp → Linked Devices → Link with phone number</p></div>'
+      :'<div class="codebox" style="color:#f87171">'+(d.error||d.success||'Failed, try again')+'</div>';
+  }catch(e){r.innerHTML='<div class="codebox" style="color:#f87171">Connection error, try again</div>'}
+  b.textContent='⚡ GENERATE PAIR CODE';b.disabled=false;
 }
 </script>
-</body></html>
+</body></html> 

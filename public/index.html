@@ -10,6 +10,7 @@ body.ocean{--a:#0284c7;--b:#06b6d4;--glow:#38bdf8}body.sunset{--a:#f97316;--b:#e
 body.midnight{--a:#334155;--b:#64748b;--glow:#94a3b8}
 *{margin:0;padding:0;box-sizing:border-box;font-family:Inter,system-ui,Arial,sans-serif}
 body{background:radial-gradient(700px 450px at 15% 0%,color-mix(in srgb,var(--a) 55%,transparent),transparent),radial-gradient(700px 450px at 90% 25%,color-mix(in srgb,var(--b) 45%,transparent),transparent),#070310;color:#fff;padding:82px 16px 34px;min-height:100vh}
+#codeRain{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.28}
 .topbar{position:fixed;inset:0 0 auto;z-index:100;background:rgba(7,3,16,.88);backdrop-filter:blur(16px);display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 14px;border-bottom:1px solid #ffffff22}
 .logo-txt{font-weight:950;white-space:nowrap}.grad{background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;color:transparent;filter:brightness(1.6)}
 .pills{display:flex;gap:7px}.pill{border:1px solid #ffffff33;background:#ffffff14;color:#fff;padding:9px 11px;border-radius:999px;font-weight:900;font-size:12px;cursor:pointer}
@@ -21,7 +22,7 @@ body{background:radial-gradient(700px 450px at 15% 0%,color-mix(in srgb,var(--a)
 .close-btn,.picker button{width:100%;padding:14px;border-radius:14px;border:1px solid #ffffff2b;background:#ffffff10;color:#fff;font-weight:900;cursor:pointer}
 .picker{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:300;width:min(92vw,380px);max-height:84vh;overflow:auto;background:#120a2ef7;border:1px solid #ffffff33;border-radius:22px;padding:20px;box-shadow:0 25px 60px #000}
 .picker h3{margin-bottom:14px}.picker button{display:block;text-align:left;margin:8px 0}
-.wrap{max-width:470px;margin:auto}.hidden{display:none}
+.wrap{max-width:470px;margin:auto;position:relative;z-index:1}.hidden{display:none}
 .card{background:linear-gradient(180deg,#ffffff1c,#ffffff08);border:1px solid #ffffff2b;border-radius:26px;padding:26px 22px;margin-bottom:18px;text-align:center;box-shadow:0 24px 55px #000a,inset 0 1px 0 #ffffff33;backdrop-filter:blur(14px)}
 .bubble{display:inline-block;background:#fff;color:#111;padding:10px 16px;border-radius:999px;font-weight:900;font-size:14px;position:relative;margin-bottom:16px}
 .bubble:after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:9px solid transparent;border-top-color:#fff;border-bottom:0}
@@ -31,7 +32,7 @@ h1{font-size:40px;margin:16px 0 6px;font-weight:950}h2{font-size:24px;margin-bot
 .badge{display:inline-flex;gap:8px;align-items:center;background:#22c55e22;border:1px solid #22c55e77;color:#86efac;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:950;margin:14px 0}
 .dot{width:8px;height:8px;background:#4ade80;border-radius:50%;box-shadow:0 0 14px #4ade80;animation:p 1.2s infinite}@keyframes p{50%{transform:scale(1.5);opacity:.6}}
 .btn{display:block;width:100%;padding:17px;border-radius:17px;border:0;margin-top:12px;background:linear-gradient(90deg,var(--a),var(--b));color:#fff;text-decoration:none;font-weight:950;font-size:16px;box-shadow:0 14px 32px color-mix(in srgb,var(--glow) 50%,transparent);cursor:pointer}
-.btn-green{background:linear-gradient(90deg,#16a34a,#22c55e)}.btn-outline{background:#ffffff12;border:1px solid #ffffff2e;box-shadow:none}.btn-red{background:linear-gradient(90deg,#dc2626,#ef4444)}
+.btn-green{background:linear-gradient(90deg,#16a34a,#22c55e)}.btn-outline{background:#ffffff12;border:1px solid #ffffff2e;box-shadow:none}
 .status,.vip{text-align:left;border-radius:19px;padding:17px;margin-top:14px;border:1px solid #22c55e66;background:#052e1688}
 .vip{border-color:#facc1588;background:linear-gradient(135deg,#451a03cc,#713f12aa)}.vip b{color:#fde68a}
 .tag{float:right;background:#facc15;color:#111;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:950}
@@ -43,6 +44,19 @@ label{display:block;text-align:left;font-weight:950;margin:6px 0 8px}
 .input-box span{padding:17px;color:#93c5fd;font-weight:950}.input-box input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font-size:19px;font-weight:950}
 .codebox{margin-top:16px;border:2px dashed #ffffff55;border-radius:17px;padding:20px;color:#c7d2fe;font-weight:850;background:#0006}
 .code{font-size:35px;letter-spacing:7px;font-weight:950;color:#fff}
+.codeActions{display:flex;gap:10px;justify-content:center;margin-top:16px}
+.codeActions button{padding:9px 24px;border-radius:999px;font-weight:900;font-size:14px;cursor:pointer;background:transparent;transition:.25s}
+#copyBtn{border:1px solid color-mix(in srgb,var(--b) 75%,white);color:#fff}
+#copyBtn:active{background:linear-gradient(90deg,var(--a),var(--b))}
+#clearBtn{border:1px solid #ef444488;color:#f87171}
+.guide{margin-top:20px;text-align:left;display:grid;gap:8px}
+.gstep{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#ffffff0d;color:#8b95a9;font-size:14px;font-weight:700;opacity:.45;transition:all .45s ease}
+.gstep span{width:24px;height:24px;flex:0 0 24px;display:grid;place-items:center;border-radius:50%;background:#ffffff22;color:#fff;font-size:12px;font-weight:900;transition:all .45s ease}
+.gstep.active{opacity:1;color:#fff;background:color-mix(in srgb,var(--a) 28%,transparent);transform:translateX(6px);box-shadow:0 0 0 1px color-mix(in srgb,var(--b) 55%,transparent),0 6px 18px #0008}
+.gstep.active span{background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 0 14px var(--glow)}
+.gstep.done{opacity:.85;color:#c7d2fe}.gstep.done span{background:#16a34a}
+.gbar{height:4px;border-radius:99px;background:#ffffff1c;overflow:hidden;margin-top:4px}
+.gfill{height:100%;width:0;background:linear-gradient(90deg,var(--a),var(--b));border-radius:99px;transition:width .45s ease}
 .warn{margin-top:14px;text-align:left;background:#450a0a99;border:1px solid #ef444477;border-radius:16px;padding:15px;font-size:13px;line-height:1.65;color:#fecaca}
 .box{text-align:left;background:#0007;border:1px solid #ffffff22;border-radius:17px;padding:16px;margin-top:12px;line-height:1.85;color:#dbeafe;font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.stat{background:#0007;border:1px solid #ffffff1f;border-radius:16px;padding:14px 6px}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:#a5b4fc;font-weight:850}
@@ -50,6 +64,7 @@ label{display:block;text-align:left;font-weight:950;margin:6px 0 8px}
 .project{text-align:left;background:#0007;border:1px solid #ffffff22;border-radius:19px;padding:18px;margin-top:12px}.project p{color:#c7d2fe;font-size:14px;line-height:1.55;margin:7px 0 12px}.project a{color:#93c5fd;font-weight:950;text-decoration:none}.live{color:#86efac;font-size:11px;font-weight:950}
 .footer{color:#a5b4fc;font-size:13px;line-height:1.85;margin-top:18px}
 </style></head><body>
+<canvas id="codeRain"></canvas>
 
 <header class="topbar">
 <div class="logo-txt">DA-LICCO <span class="grad">MD 👑</span></div>
@@ -112,9 +127,7 @@ label{display:block;text-align:left;font-weight:950;margin:6px 0 8px}
 <label data-t="enter">📱 Enter WhatsApp Number</label>
 <div class="input-box"><span>+</span><input id="number" type="tel" placeholder="27744724609"></div>
 <button class="btn" id="btn" data-t="generate" onclick="getCode()">⚡ GENERATE PAIR CODE</button>
-<button class="btn btn-red" data-t="clear" onclick="clearAndPair()">🗑️ CLEAR & RE-PAIR IF STUCK</button>
 <div id="result"><div class="codebox" data-t="placeholder">Your pairing code will appear here</div></div>
-<div class="warn" data-t="warn">🔒 Warning: Link only your own number. Never share your pairing code, OTP or PIN.</div>
 <a class="btn btn-green" data-t="help" href="https://wa.me/27786436908" target="_blank">🆘 HELP - CHAT OWNER</a>
 <a class="btn btn-outline" data-t="back" href="#" onclick="showPage('main');return false">← Back to Main Page</a>
 <div class="footer">Owner <b>+27786436908</b> • WhatsApp only<br>Created 14 December 2026</div>
@@ -166,38 +179,101 @@ function setTheme(name){document.body.className=name;localStorage.theme=name;clo
 if(localStorage.theme)document.body.className=localStorage.theme;
 
 const LANGS={
-en:{name:"English",welcome:"Hello! Welcome 👋",put:"Hello! Put your number 👋",get:"🔗 GET CODE",portfolio:"👑 VIEW PORTFOLIO",channel:"📢 JOIN CHANNEL",s1:"Enter Number",s2:"Get Code",s3:"Link WhatsApp",enter:"📱 Enter WhatsApp Number",generate:"⚡ GENERATE PAIR CODE",clear:"🗑️ CLEAR & RE-PAIR IF STUCK",placeholder:"Your pairing code will appear here",warn:"🔒 Warning: Link only your own number. Never share your pairing code, OTP or PIN.",help:"🆘 HELP - CHAT OWNER",back:"← Back to Main Page"},
-zu:{name:"isiZulu",welcome:"Sawubona! Ngiyakwamukela 👋",put:"Sawubona! Faka inombolo yakho 👋",get:"🔗 THOLA IKODI",portfolio:"👑 BUKA IPHOTHIFOLIYO",channel:"📢 JOYINA ISITESHI",s1:"Faka Inombolo",s2:"Thola Ikodi",s3:"Xhumanisa i-WhatsApp",enter:"📱 Faka inombolo ye-WhatsApp",generate:"⚡ KHIQIZA IKODI",clear:"🗑️ SULA UPHINDE UXHUMANE",placeholder:"Ikodi yakho izovela lapha",warn:"🔒 Isexwayiso: Xhumanisa inombolo yakho kuphela. Ungabelani ngekodi yakho, i-OTP noma i-PIN.",help:"🆘 USIZO - XHUMANA NOMNIKAZI",back:"← Buyela ekhasini elikhulu"},
-xh:{name:"isiXhosa",welcome:"Molo! Wamkelekile 👋",put:"Molo! Faka inombolo yakho 👋",get:"🔗 FUMANA IKHOWUDI",portfolio:"👑 JONGA IPOTIFOLIYO",channel:"📢 JOYINA ITSHANEli".toUpperCase(),s1:"Faka Inombolo",s2:"Fumana Ikhowudi",s3:"Qhagamshela i-WhatsApp",enter:"📱 Faka inombolo ye-WhatsApp",generate:"⚡ VELISA IKHOWUDI",clear:"🗑️ CIMA UPHINDE UQHAGAMSHELA",placeholder:"Ikhowudi yakho izakuvela apha",warn:"🔒 Isilumkiso: Qhagamshela inombolo yakho kuphela. Ungabelani ngekhowudi yakho, i-OTP okanye i-PIN.",help:"🆘 UNCEDO - THETHA NOMNINI",back:"← Buyela kwiphepha elikhulu"},
-af:{name:"Afrikaans",welcome:"Hallo! Welkom 👋",put:"Hallo! Sit jou nommer in 👋",get:"🔗 KRY KODE",portfolio:"👑 BEKYK PORTFEULJE",channel:"📢 SLUIT AAN BY KANAAL",s1:"Voer Nommer In",s2:"Kry Kode",s3:"Koppel WhatsApp",enter:"📱 Voer WhatsApp-nommer in",generate:"⚡ GENEREER KODE",clear:"🗑️ VEE UIT & KOPPEL WEER",placeholder:"Jou kode sal hier verskyn",warn:"🔒 Waarskuwing: Koppel net jou eie nommer. Moet nooit jou kode, OTP of PIN deel nie.",help:"🆘 HULP - GESELS MET EIENAAR",back:"← Terug na hoofbladsy"},
-nso:{name:"Sepedi",welcome:"Dumela! O amogetšwe 👋",put:"Dumela! Tsenya nomoro ya gago 👋",get:"🔗 HWETŠA KHOUTU",portfolio:"👑 LEBELELA PHOTHIFOLIO",channel:"📢 TSENA KANALENG",s1:"Tsenya Nomoro",s2:"Hwetša Khoutu",s3:"Kgokaganya WhatsApp",enter:"📱 Tsenya nomoro ya WhatsApp",generate:"⚡ HLAMA KHOUTU",clear:"🗑️ PHUMULA O KGOKAGANYE GAPE",placeholder:"Khoutu ya gago e tla tšwelela mo",warn:"🔒 Temošo: Kgokaganya nomoro ya gago fela. O se ke wa abelana khoutu, OTP goba PIN ya gago.",help:"🆘 THUŠO - BOLELA LE MONG",back:"← Boela letlakaleng le legolo"},
-st:{name:"Sesotho",welcome:"Dumela! O amohetswe 👋",put:"Dumela! Kenya nomoro ya hao 👋",get:"🔗 FUMANA KHOUTU",portfolio:"👑 SHEBA PHOTHIFOLIO",channel:"📢 KENA KANALENG",s1:"Kenya Nomoro",s2:"Fumana Khoutu",s3:"Hokela WhatsApp",enter:"📱 Kenya nomoro ya WhatsApp",generate:"⚡ ETSA KHOUTU",clear:"🗑️ Hlakola o hokele hape".toUpperCase(),placeholder:"Khoutu ya hao e tla hlaha mona",warn:"🔒 Tlhokomeliso: Hokela nomoro ya hao feela. Se arolelane khoutu, OTP kapa PIN ya hao.",help:"🆘 THUSO - BUA LE MONG",back:"← Kgutlela leqepheng le leholo"},
-tn:{name:"Setswana",welcome:"Dumela! O amogetswe 👋",put:"Dumela! Tsenya nomoro ya gago 👋",get:"🔗 BONA KHOUTU",portfolio:"👑 LEBELELA PHOTHIFOLIO",channel:"📢 TSENA MO KANALENG",s1:"Tsenya Nomoro",s2:"Bona Khoutu",s3:"Golaganya WhatsApp",enter:"📱 Tsenya nomoro ya WhatsApp",generate:"⚡ DIRA KHOUTU",clear:"🗑️ PHIMOLA O GOLAGANYE GAPE",placeholder:"Khoutu ya gago e tla tlhagelela fa",warn:"🔒 Tlhatlhobo: Golaganya nomoro ya gago fela. Se abelane khoutu, OTP kgotsa PIN ya gago.",help:"🆘 THUSO - BUA LE MONG",back:"← Boela kwa tsebeng e kgolo"},
-ss:{name:"siSwati",welcome:"Sawubona! Wemukelekile 👋",put:"Sawubona! Faka inombolo yakho 👋",get:"🔗 TFOLA IKHODI",portfolio:"👑 BUKA IPHOTHIFOLIYO",channel:"📢 JOYINA SITESHI",s1:"Faka Inombolo",s2:"Tfola Ikhodi",s3:"Chumanisa i-WhatsApp",enter:"📱 Faka inombolo ye-WhatsApp",generate:"⚡ KHIPHA IKHODI",clear:"🗑️ SULA UPHINDZE UCHUMANISE",placeholder:"Ikhodi yakho itawuvela lapha",warn:"🔒 Secwayiso: Chumanisa inombolo yakho kuphela. Ungabelani ngekhodi yakho, i-OTP noma i-PIN.",help:"🆘 LUSITO - KHULUMA NEMNIKATI",back:"← Buyela ekhasini lelikhulu"},
-ve:{name:"Tshivenda",welcome:"Ndaa! No tanganedzwa 👋",put:"Ndaa! Dzhenisani nomboro yanu 👋",get:"🔗 WANANI KHOUḒU",portfolio:"👑 VHONANI PHOTHIFOLIO",channel:"📢 DZIENANI KANALENI",s1:"Dzhenisani Nomboro",s2:"Wanani Khouḓu",s3:"Ṱumanyani WhatsApp",enter:"📱 Dzhenisani nomboro ya WhatsApp",generate:"⚡ ITANI KHOUḒU",clear:"🗑️ THUTHANI NI ṰUMANYE HAFHU",placeholder:"Khouḓu yanu i ḓo vhonala afha",warn:"🔒 Tsedzuluso: Ṱumanyani nomboro yanu fhedzi. Ni songo kovhelana khouḓu, OTP kana PIN yanu.",help:"🆘 THUSO - AMBANI NA MUNE",back:"← Vhuyelani kha siaṱari lihulwane"},
-ts:{name:"Xitsonga",welcome:"Avuxeni! Mi amukeriwile 👋",put:"Avuxeni! Nghenisa nomboro ya wena 👋",get:"🔗 KUMA KHODI",portfolio:"👑 VONA PHOTHIFOLIO",channel:"📢 NGHENA EKA CHENELE",s1:"Nghenisa Nomboro",s2:"Kuma Khodi",s3:"Hlanganisa WhatsApp",enter:"📱 Nghenisa nomboro ya WhatsApp",generate:"⚡ ENDLA KHODI",clear:"🗑️ SULA U HLANGANISA NAKAMBE",placeholder:"Khodi ya wena yi ta humelela laha",warn:"🔒 Xitsundzuxo: Hlanganisa nomboro ya wena ntsena. U nga avelani khodi, OTP kumbe PIN ya wena.",help:"🆘 MPFUNO - VULAVULA NA N'WINI",back:"← Vuya eka pheji lerikulu"},
-nr:{name:"isiNdebele",welcome:"Lotjhani! Uyamukelwa 👋",put:"Lotjhani! Faka inomboro yakho 👋",get:"🔗 THOLA IKHOWUDI",portfolio:"👑 QALA IPHOTHIFOLIYO",channel:"📢 JOYINA ISITESHI",s1:"Faka Inomboro",s2:"Thola Ikhowudi",s3:"Hlanganisa i-WhatsApp",enter:"📱 Faka inomboro ye-WhatsApp",generate:"⚡ KHUPHA IKHOWUDI",clear:"🗑️ SULA UPHINDE UHLANGANISE",placeholder:"Ikhowudi yakho izakuvela lapha",warn:"🔒 Isiyeleliso: Hlanganisa inomboro yakho kwaphela. Ungabelani ngekhowudi yakho, i-OTP namkha i-PIN.",help:"🆘 ISIZO - KHULUMA NOMNIKAZI",back:"← Buyela ekhasini elikhulu"}
+en:{name:"English",welcome:"Hello! Welcome 👋",put:"Hello! Put your number 👋",get:"🔗 GET CODE",portfolio:"👑 VIEW PORTFOLIO",channel:"📢 JOIN CHANNEL",s1:"Enter Number",s2:"Get Code",s3:"Link WhatsApp",enter:"📱 Enter WhatsApp Number",generate:"⚡ GENERATE PAIR CODE",placeholder:"Your pairing code will appear here",help:"🆘 HELP - CHAT OWNER",back:"← Back to Main Page"},
+zu:{name:"isiZulu",welcome:"Sawubona! Ngiyakwamukela 👋",put:"Sawubona! Faka inombolo yakho 👋",get:"🔗 THOLA IKODI",portfolio:"👑 BUKA IPHOTHIFOLIYO",channel:"📢 JOYINA ISITESHI",s1:"Faka Inombolo",s2:"Thola Ikodi",s3:"Xhumanisa i-WhatsApp",enter:"📱 Faka inombolo ye-WhatsApp",generate:"⚡ KHIQIZA IKODI",placeholder:"Ikodi yakho izovela lapha",help:"🆘 USIZO - XHUMANA NOMNIKAZI",back:"← Buyela ekhasini elikhulu"},
+xh:{name:"isiXhosa",welcome:"Molo! Wamkelekile 👋",put:"Molo! Faka inombolo yakho 👋",get:"🔗 FUMANA IKHOWUDI",portfolio:"👑 JONGA IPOTIFOLIYO",channel:"📢 JOYINA ITSHANELI",s1:"Faka Inombolo",s2:"Fumana Ikhowudi",s3:"Qhagamshela i-WhatsApp",enter:"📱 Faka inombolo ye-WhatsApp",generate:"⚡ VELISA IKHOWUDI",placeholder:"Ikhowudi yakho izakuvela apha",help:"🆘 UNCEDO - THETHA NOMNINI",back:"← Buyela kwiphepha elikhulu"},
+af:{name:"Afrikaans",welcome:"Hallo! Welkom 👋",put:"Hallo! Sit jou nommer in 👋",get:"🔗 KRY KODE",portfolio:"👑 BEKYK PORTFEULJE",channel:"📢 SLUIT AAN BY KANAAL",s1:"Voer Nommer In",s2:"Kry Kode",s3:"Koppel WhatsApp",enter:"📱 Voer WhatsApp-nommer in",generate:"⚡ GENEREER KODE",placeholder:"Jou kode sal hier verskyn",help:"🆘 HULP - GESELS MET EIENAAR",back:"← Terug na hoofbladsy"},
+nso:{name:"Sepedi",welcome:"Dumela! O amogetšwe 👋",put:"Dumela! Tsenya nomoro ya gago 👋",get:"🔗 HWETŠA KHOUTU",portfolio:"👑 LEBELELA PHOTHIFOLIO",channel:"📢 TSENA KANALENG",s1:"Tsenya Nomoro",s2:"Hwetša Khoutu",s3:"Kgokaganya WhatsApp",enter:"📱 Tsenya nomoro ya WhatsApp",generate:"⚡ HLAMA KHOUTU",placeholder:"Khoutu ya gago e tla tšwelela mo",help:"🆘 THUŠO - BOLELA LE MONG",back:"← Boela letlakaleng le legolo"},
+st:{name:"Sesotho",welcome:"Dumela! O amohetswe 👋",put:"Dumela! Kenya nomoro ya hao 👋",get:"🔗 FUMANA KHOUTU",portfolio:"👑 SHEBA PHOTHIFOLIO",channel:"📢 KENA KANALENG",s1:"Kenya Nomoro",s2:"Fumana Khoutu",s3:"Hokela WhatsApp",enter:"📱 Kenya nomoro ya WhatsApp",generate:"⚡ ETSA KHOUTU",placeholder:"Khoutu ya hao e tla hlaha mona",help:"🆘 THUSO - BUA LE MONG",back:"← Kgutlela leqepheng le leholo"},
+tn:{name:"Setswana",welcome:"Dumela! O amogetswe 👋",put:"Dumela! Tsenya nomoro ya gago 👋",get:"🔗 BONA KHOUTU",portfolio:"👑 LEBELELA PHOTHIFOLIO",channel:"📢 TSENA MO KANALENG",s1:"Tsenya Nomoro",s2:"Bona Khoutu",s3:"Golaganya WhatsApp",enter:"📱 Tsenya nomoro ya WhatsApp",generate:"⚡ DIRA KHOUTU",placeholder:"Khoutu ya gago e tla tlhagelela fa",help:"🆘 THUSO - BUA LE MONG",back:"← Boela kwa tsebeng e kgolo"},
+ss:{name:"siSwati",welcome:"Sawubona! Wemukelekile 👋",put:"Sawubona! Faka inombolo yakho 👋",get:"🔗 TFOLA IKHODI",portfolio:"👑 BUKA IPHOTHIFOLIYO",channel:"📢 JOYINA SITESHI",s1:"Faka Inombolo",s2:"Tfola Ikhodi",s3:"Chumanisa i-WhatsApp",enter:"📱 Faka inombolo ye-WhatsApp",generate:"⚡ KHIPHA IKHODI",placeholder:"Ikhodi yakho itawuvela lapha",help:"🆘 LUSITO - KHULUMA NEMNIKATI",back:"← Buyela ekhasini lelikhulu"},
+ve:{name:"Tshivenda",welcome:"Ndaa! No tanganedzwa 👋",put:"Ndaa! Dzhenisani nomboro yanu 👋",get:"🔗 WANANI KHOUḒU",portfolio:"👑 VHONANI PHOTHIFOLIO",channel:"📢 DZIENANI KANALENI",s1:"Dzhenisani Nomboro",s2:"Wanani Khouḓu",s3:"Ṱumanyani WhatsApp",enter:"📱 Dzhenisani nomboro ya WhatsApp",generate:"⚡ ITANI KHOUḒU",placeholder:"Khouḓu yanu i ḓo vhonala afha",help:"🆘 THUSO - AMBANI NA MUNE",back:"← Vhuyelani kha siaṱari lihulwane"},
+ts:{name:"Xitsonga",welcome:"Avuxeni! Mi amukeriwile 👋",put:"Avuxeni! Nghenisa nomboro ya wena 👋",get:"🔗 KUMA KHODI",portfolio:"👑 VONA PHOTHIFOLIO",channel:"📢 NGHENA EKA CHENELE",s1:"Nghenisa Nomboro",s2:"Kuma Khodi",s3:"Hlanganisa WhatsApp",enter:"📱 Nghenisa nomboro ya WhatsApp",generate:"⚡ ENDLA KHODI",placeholder:"Khodi ya wena yi ta humelela laha",help:"🆘 MPFUNO - VULAVULA NA N'WINI",back:"← Vuya eka pheji lerikulu"},
+nr:{name:"isiNdebele",welcome:"Lotjhani! Uyamukelwa 👋",put:"Lotjhani! Faka inomboro yakho 👋",get:"🔗 THOLA IKHOWUDI",portfolio:"👑 QALA IPHOTHIFOLIYO",channel:"📢 JOYINA ISITESHI",s1:"Faka Inomboro",s2:"Thola Ikhowudi",s3:"Hlanganisa i-WhatsApp",enter:"📱 Faka inomboro ye-WhatsApp",generate:"⚡ KHUPHA IKHOWUDI",placeholder:"Ikhowudi yakho izakuvela lapha",help:"🆘 ISIZO - KHULUMA NOMNIKAZI",back:"← Buyela ekhasini elikhulu"}
 };
 Object.entries(LANGS).forEach(([code,l])=>{const b=document.createElement('button');b.textContent='🌐 '+l.name;b.onclick=()=>setLang(code);langList.appendChild(b)});
 function setLang(code){const l=LANGS[code];if(!l)return;localStorage.lang=code;langBtn.textContent='🌐 '+l.name;bubble1.textContent=l.welcome;bubble2.textContent=l.put;document.querySelectorAll('[data-t]').forEach(el=>{if(l[el.dataset.t])el.textContent=l[el.dataset.t]});closePickers()}
 if(localStorage.lang)setLang(localStorage.lang);
 
-async function clearAndPair(){
-const num=number.value.trim(),r=result;
-if(!num)return r.innerHTML='<div class="codebox" style="color:#f87171">Enter your number first</div>';
-r.innerHTML='<div class="codebox" style="color:#facc15">Clearing stuck session...</div>';
-try{await fetch('/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})});await new Promise(x=>setTimeout(x,1500));getCode()}
-catch(e){r.innerHTML='<div class="codebox" style="color:#f87171">Clear failed, try again</div>'}
+let stepTimer=null;
+function startSteps(){
+const steps=[...document.querySelectorAll('.gstep')],fill=document.getElementById('gfill');let i=0;clearInterval(stepTimer);
+const show=()=>{steps.forEach((s,j)=>{s.classList.toggle('active',j===i);s.classList.toggle('done',j<i);s.querySelector('span').textContent=j<i?'✓':j+1});if(fill)fill.style.width=((i+1)/steps.length*100)+'%';i=(i+1)%(steps.length+1)};
+show();stepTimer=setInterval(show,1800);
+}
+async function copyCode(code,el){
+try{await navigator.clipboard.writeText(code)}catch{const t=document.createElement('textarea');t.value=code;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+el.textContent='✓ Copied';setTimeout(()=>el.textContent='⧉ Copy',1500);
+}
+async function clearSession(){
+const num=number.value.replace(/[^0-9]/g,'');clearInterval(stepTimer);
+if(num)await fetch('/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})}).catch(()=>{});
+result.innerHTML='<div class="codebox">Cleared ✓ Generate a new code</div>';
 }
 async function getCode(){
-const num=number.value.trim(),b=btn,r=result;
+const num=number.value.replace(/[^0-9]/g,''),b=btn,r=result;clearInterval(stepTimer);
 if(!num)return r.innerHTML='<div class="codebox" style="color:#f87171">Enter your number first</div>';
 const old=b.textContent;b.textContent='⚡ GENERATING...';b.disabled=true;r.innerHTML='<div class="codebox">Please wait...</div>';
 try{
 const d=await(await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})})).json();
-r.innerHTML=d.code?'<div class="codebox"><div class="code">'+d.code+'</div><p class="small" style="margin-top:10px">Copy now → WhatsApp → Linked Devices → Link with phone number</p></div>':'<div class="codebox" style="color:#f87171">'+(d.error||d.success||'Failed, try again')+'</div>';
+if(d.code){
+r.innerHTML=`<div class="codebox"><div class="code">${d.code}</div>
+<div class="codeActions"><button id="copyBtn" onclick="copyCode('${d.code}',this)">⧉ Copy</button><button id="clearBtn" onclick="clearSession()">Clear</button></div>
+<div class="guide">
+<div class="gstep"><span>1</span> Open WhatsApp</div>
+<div class="gstep"><span>2</span> Settings › Linked Devices</div>
+<div class="gstep"><span>3</span> Link a Device › Link with phone number</div>
+<div class="gstep"><span>4</span> Enter the code above</div>
+<div class="gbar"><div class="gfill" id="gfill"></div></div>
+</div></div>`;
+startSteps();
+}else r.innerHTML='<div class="codebox" style="color:#f87171">'+(d.error||d.success||'Failed, try again')+'</div><div class="codeActions"><button id="clearBtn" onclick="clearSession()">Clear</button></div>';
 }catch(e){r.innerHTML='<div class="codebox" style="color:#f87171">Connection error, try again</div>'}
 b.textContent=old;b.disabled=false;
 }
+
+const rain=document.getElementById('codeRain'),rctx=rain.getContext('2d');
+const SNIPPETS=[
+ 'const sock = makeWASocket()','await sock.sendMessage(from,{text})',
+ 'if (!isSudo) return reply()','function startBot(number) {',
+ 'commands.set(cmd.name, cmd)','sock.ev.on("messages.upsert")',
+ 'return transformSafe(text)','const { state, saveCreds } =',
+ 'await useMultiFileAuthState()','if (text.startsWith(".")) {',
+ 'console.log("✅ ONLINE")','module.exports = { name, execute }',
+ 'const code = await requestPairingCode()','settings.antilink = true',
+ 'for (const file of readdirSync())','try { await plugin.execute() }',
+ 'catch (e) { console.log(e) }','app.listen(PORT, () => {})',
+ 'const MENU = `DA-LICCO MD`','if (mode === "private") continue',
+ 'await sock.groupMetadata(from)','mentions: participants.map(p=>p.id)',
+ 'fs.writeFileSync(file, JSON.stringify())','export default handler',
+ 'while (true) { await sleep(1000) }','const OWNER = "27786436908"'
+];
+let lines=[];
+function sizeRain(){
+ rain.width=innerWidth;rain.height=innerHeight;
+ lines=Array.from({length:Math.floor(innerWidth/55)},(_,i)=>({
+  x:i*55+Math.random()*30,
+  y:Math.random()*rain.height,
+  speed:.35+Math.random()*1.1,
+  text:SNIPPETS[Math.floor(Math.random()*SNIPPETS.length)],
+  size:11+Math.floor(Math.random()*4)
+ }));
+}
+sizeRain();addEventListener('resize',sizeRain);
+(function drawRain(){
+ rctx.clearRect(0,0,rain.width,rain.height);
+ const cs=getComputedStyle(document.body);
+ lines.forEach((l,i)=>{
+  rctx.font='600 '+l.size+'px monospace';
+  rctx.fillStyle=i%3===0?'#ffffff':(i%2?cs.getPropertyValue('--a'):cs.getPropertyValue('--b'));
+  rctx.globalAlpha=.35+((i%5)/10);
+  rctx.save();rctx.translate(l.x,l.y);rctx.rotate(Math.PI/2);
+  rctx.fillText(l.text,0,0);rctx.restore();
+  l.y+=l.speed;
+  if(l.y>rain.height+320){l.y=-320;l.text=SNIPPETS[Math.floor(Math.random()*SNIPPETS.length)]}
+ });
+ rctx.globalAlpha=1;
+ requestAnimationFrame(drawRain);
+})();
 </script>
 </body></html> 

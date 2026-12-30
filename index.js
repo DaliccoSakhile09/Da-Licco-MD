@@ -6,6 +6,7 @@ const PORT=process.env.PORT||3000,OWNER=process.env.OWNER_NUMBER||"27786436908";
 const BOT_IMAGE_PATH=path.join(__dirname,'IMG-20261116-WA0069.jpg');
 const SESSION_DIR=process.env.SESSION_DIR||path.join(__dirname,'sessions');
 const sessions=new Map(),reconnecting=new Set(),linkWarns=new Map(),deletedCache=new Map();
+global.pendingPair=global.pendingPair||new Set();global.sleepingBots=global.sleepingBots||new Set();global.aiMemory=global.aiMemory||new Map();
 const DEFAULT_SETTINGS={antilink:false,antilinkAction:'warn',antidelete:false,antistatus:false,antistatusAction:'warn',autoviewstatus:false,autoreact:false,antibot:false,autoread:false,alwaysonline:false,anticrash:true,antigcban:true};
 function loadSettingsFile(){try{return{...DEFAULT_SETTINGS,...JSON.parse(fs.readFileSync(path.join(__dirname,'settings.json'),'utf8'))}}catch{try{fs.writeFileSync(path.join(__dirname,'settings.json'),JSON.stringify(DEFAULT_SETTINGS,null,2))}catch{}return{...DEFAULT_SETTINGS}}}
 let settings=loadSettingsFile();
@@ -14,10 +15,8 @@ global.antiCrash=true;global.welcomeGroups=global.welcomeGroups||new Set();globa
 const loadJson=(f,d)=>{try{return JSON.parse(fs.readFileSync(path.join(__dirname,f)))}catch{return d}};
 const saveJson=(f,d)=>{try{fs.writeFileSync(path.join(__dirname,f),JSON.stringify(d,null,2))}catch{}};
 async function dl(msg,type){const s=await downloadContentFromMessage(msg,type);let b=Buffer.from([]);for await(const c of s)b=Buffer.concat([b,c]);return b}
-
 const commands=new Map(),cmdDir=path.join(__dirname,'commands');
 if(fs.existsSync(cmdDir))for(const file of fs.readdirSync(cmdDir).filter(f=>f.endsWith('.js')&&f!=='ephoto-scraper.js')){try{const cmd=require(path.join(cmdDir,file));if(cmd.name){commands.set(cmd.name,cmd);(cmd.alias||cmd.aliases||[]).forEach(a=>commands.set(a,cmd));console.log('✅ Loaded command:',cmd.name)}}catch(e){console.log('❌ Failed',file,e.message)}}else console.log('⚠️ No commands folder found!');
-
 const MENU=`╭━━━━━━━━━━━━━━━━╮
 ┃  🤖 𝐆𝟒𝐒 | 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃  ┃
 ╰━━━━━━━━━━━━━━━━╯
@@ -33,11 +32,11 @@ const MENU=`╭━━━━━━━━━━━━━━━━╮
 ╭─ 📂 𝐂𝐀𝐓𝐄𝐆𝐎𝐑𝐈𝐄𝐒 ──╮
 │ .𝐥𝐢𝐟𝐞  .𝐭𝐨𝐨𝐥𝐬  .𝐠𝐚𝐦𝐞𝐬
 │ .𝐬𝐚  .𝐠𝐫𝐨𝐮𝐩  .𝐝𝐨𝐰𝐧𝐥𝐨𝐚𝐝
-│ .𝐞𝐩𝐡𝐨𝐭𝐨  .𝐬𝐞𝐚𝐫𝐜𝐡  .𝐚𝐢
+│ .𝐞𝐩𝐡𝐨𝐭𝐨  .𝐬𝐞𝐚𝐫𝐜𝐡  .𝐥𝐢𝐜𝐜𝐨
 ╰─────────────╯
 ╭─ ✨ 𝐀𝐈 ──╮
-│ .𝐚𝐢  .𝐠𝐩𝐭  .𝐜𝐡𝐚𝐭𝐛𝐨𝐭
-│ .𝐦𝐨𝐝𝐞  .𝐢𝐦𝐚𝐠𝐢𝐧𝐞
+│ .𝐥𝐢𝐜𝐜𝐨  .𝐜𝐡𝐚𝐭𝐛𝐨𝐭  .𝐠𝐫𝐚𝐦𝐦𝐚𝐫
+│ .𝐦𝐨𝐝𝐞  .𝐢𝐦𝐚𝐠𝐢𝐧𝐞  .𝐧𝐞𝐰𝐬
 ╰──────────╯
 ╭─ 👑 𝐎𝐖𝐍𝐄𝐑 ──╮
 │ .𝐯𝐯  .𝐯𝐯𝟐  .𝐝𝐞𝐥𝐬𝐭𝐚𝐭𝐮𝐬
@@ -49,6 +48,7 @@ const MENU=`╭━━━━━━━━━━━━━━━━╮
 │ .𝐨𝐰𝐧𝐞𝐫  .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞  .𝐫𝐞𝐩𝐨
 │ .𝐦𝐲𝐢𝐝  .𝐚𝐧𝐭𝐢𝐜𝐫𝐚𝐬𝐡  .𝐢𝐧𝐟𝐨
 │ .𝐬𝐮𝐝𝐨  .𝐥𝐢𝐬𝐭𝐬𝐮𝐝𝐨  .𝐝𝐞𝐥𝐬𝐮𝐝𝐨
+│ .𝐬𝐥𝐞𝐞𝐩  .𝐰𝐚𝐤𝐞
 ╰─────────────╯
 ╭─ 🎭 𝐆𝐀𝐌𝐄 | 𝐆𝟒𝐒 ──╮
 │ .𝐡𝐞𝐢𝐬𝐭  .𝐛𝐚𝐥  .𝐝𝐚𝐢𝐥𝐲
@@ -76,65 +76,56 @@ const MENU=`╭━━━━━━━━━━━━━━━━╮
 │ .𝐢𝐝  .𝐠𝐞𝐭𝐥𝐢𝐝  .𝐭𝐨𝐮𝐫𝐥 .𝐭𝐚𝐤𝐞  .𝐚𝐭𝐭𝐩 .𝐭𝐨𝐢𝐦𝐠  .𝐭𝐨𝐯𝐢𝐝𝐞𝐨
 │ .𝐭𝐨𝐝𝐨  .𝐧𝐨𝐭𝐞 .𝐭𝐨𝐩𝐝𝐟  .𝐪𝐫  .𝐬𝐡𝐨𝐫𝐭𝐥𝐢𝐧𝐤
 │ .𝐜𝐮𝐫𝐫𝐞𝐧𝐜𝐲  .𝐜𝐚𝐥𝐜  .𝐝𝐞𝐟𝐢𝐧𝐞 .𝐟𝐚𝐧𝐜𝐲
-╰────────────╯
+╰─────────────╯
 ╭─ 🎨 𝐄𝐏𝐇𝐎𝐓𝐎 ──╮
 │ .𝐧𝐞𝐨𝐧  .𝐜𝐨𝐦𝐢𝐜 .𝐠𝐥𝐢𝐭𝐜𝐡  .𝐠𝐥𝐚𝐬𝐬  .𝐧𝐚𝐫𝐮𝐭𝐨
 │ .𝐥𝐨𝐯𝐞  .𝐫𝐨𝐬𝐞  .𝐪𝐮𝐞𝐞𝐧 .𝐠𝐨𝐥𝐝  .𝐠𝐚𝐥𝐚𝐱𝐲  .𝐟𝐢𝐫𝐞
 │ .𝐢𝐜𝐞  .𝐰𝐚𝐭𝐞𝐫  .𝐡𝐚𝐜𝐤𝐞𝐫 .𝐚𝐧𝐠𝐞𝐥  .𝐛𝐢𝐫𝐭𝐡𝐝𝐚𝐲  .𝐛𝐮𝐭𝐭𝐞𝐫𝐟𝐥𝐲
 │ .𝐥𝐮𝐱𝐮𝐫𝐲  .𝐤𝐢𝐧𝐠  .𝐦𝐚𝐭𝐫𝐢𝐱
-╰────────────╯
+╰─────────────╯
 ╭─ 🔍 𝐒𝐄𝐀𝐑𝐂𝐇 ──╮
 │ .𝐦𝐨𝐯𝐢𝐞  .𝐥𝐲𝐫𝐢𝐜𝐬 .𝐠𝐨𝐨𝐠𝐥𝐞  .𝐬𝐞𝐚𝐫𝐜𝐡
 ╰─────────────╯
 > ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪᴄᴄᴏ x 𝐆𝟒𝐒 👑 | v2.0.0`;
-
 async function sendConnectToBot(sock,number){
  const caption=`╭━━━━━━━━━━━━━━━━╮\n┃  ✅ 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃 𝐂𝐎𝐍𝐍𝐄𝐂𝐓𝐄𝐃  ┃\n╰━━━━━━━━━━━━━━━━╯\n\n👑 *Owner:* Da Licco Sakhile\n🤖 *Bot Number:* +${number}\n🛡️ *Squad:* G4S\n⚙️ *Mode:* PUBLIC\n🕒 *Time:* ${new Date().toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})}\n\n✅ *Bot is now ONLINE and ready.*\nType *.menu* to see all commands.\nType *.ping* to check speed.\n\nNo delays. No excuses. We build. 👑\n\n> _Powered by Da Licco x G4S_`;
- const pn=number+'@s.whatsapp.net';
- const cleanId=sock.user?.id?sock.user.id.split(':')[0].split('@')[0]+'@s.whatsapp.net':null;
- const lid=sock.user?.lid?sock.user.lid.split(':')[0].split('@')[0]+'@lid':null;
- let mapped=null;try{mapped=await sock.signalRepository?.lidMapping?.getLIDForPN(pn)}catch{}
- if(mapped)mapped=mapped.split(':')[0].split('@')[0]+'@lid';
- const targets=[...new Set([lid,mapped,cleanId,pn].filter(Boolean))];
- console.log('📤 BOT SELF JIDs:',{rawId:sock.user?.id,rawLid:sock.user?.lid,targets});
- let content;try{content={image:fs.readFileSync(BOT_IMAGE_PATH),caption};console.log('✅ Bot image found, sending to BOT ITSELF')}catch(e){console.log('⚠️ Bot image NOT found:',e.message);content={text:caption}}
- for(const jid of targets){try{await sock.sendMessage(jid,content);console.log('✅ Connect msg sent to BOT ITSELF:',jid);return}catch(e){console.log('❌ Image failed',jid,e.message)}}
- for(const jid of targets){try{await sock.sendMessage(jid,{text:caption});console.log('✅ Connect TEXT sent to BOT ITSELF:',jid);return}catch(e){console.log('❌ Text failed',jid,e.message)}}
+ const pn=number+'@s.whatsapp.net',cleanId=sock.user?.id?sock.user.id.split(':')[0].split('@')[0]+'@s.whatsapp.net':null,lid=sock.user?.lid?sock.user.lid.split(':')[0].split('@')[0]+'@lid':null;
+ let mapped=null;try{mapped=await sock.signalRepository?.lidMapping?.getLIDForPN(pn)}catch{}if(mapped)mapped=mapped.split(':')[0].split('@')[0]+'@lid';
+ const targets=[...new Set([lid,mapped,cleanId,pn].filter(Boolean))];console.log('📤 BOT SELF JIDs:',targets);
+ let content;try{content={image:fs.readFileSync(BOT_IMAGE_PATH),caption}}catch{content={text:caption}}
+ for(const jid of targets){try{await sock.sendMessage(jid,content);return}catch{}}
+ for(const jid of targets){try{await sock.sendMessage(jid,{text:caption});return}catch{}}
 }
-
 async function startBot(number){
  if(sessions.has(number))return sessions.get(number);
  settings=loadSettingsFile();
  const sessionPath=path.join(SESSION_DIR,number);await fs.ensureDir(sessionPath);
  const{state,saveCreds}=await useMultiFileAuthState(sessionPath);
- let version;try{version=(await fetchLatestBaileysVersion()).version;console.log('Using WA version:',version.join('.'))}catch{console.log('Could not fetch WA version')}
+ if(!state.creds.registered)global.pendingPair.add(number);
+ let version;try{version=(await fetchLatestBaileysVersion()).version}catch{}
  const sock=makeWASocket({auth:state,version,logger:pino({level:'silent'}),browser:Browsers.windows('Chrome'),printQRInTerminal:false,syncFullHistory:false,markOnlineOnConnect:true,generateHighQualityLinkPreview:true});
  sessions.set(number,sock);sock.ev.on('creds.update',saveCreds);
-
  sock.ev.on('connection.update',u=>{
   const{connection,lastDisconnect}=u;
-  if(connection==='open'){reconnecting.delete(number);console.log(`✅ ${number} ONLINE | antilink:${settings.antilink} antidelete:${settings.antidelete} antistatus:${settings.antistatus} antigcban:${settings.antigcban}`);setTimeout(()=>sendConnectToBot(sock,number).catch(e=>console.log('Connect msg failed:',e.message)),5000)}
+  if(connection==='open'){reconnecting.delete(number);console.log(`✅ ${number} ONLINE`);if(global.pendingPair.has(number)){global.pendingPair.delete(number);setTimeout(()=>sendConnectToBot(sock,number).catch(()=>{}),5000)}}
   if(connection==='close'){
    const code=lastDisconnect?.error?.output?.statusCode;console.log(`🔌 ${number} closed code=${code}`);sessions.delete(number);
-   if(code===DisconnectReason.loggedOut||code===401||code===403){console.log(`❌ ${number} LOGGED OUT`);fs.remove(sessionPath).catch(()=>{});return}
-   if(!sock.authState.creds.registered){console.log(`⏳ ${number} not linked yet`);return}
+   if(code===DisconnectReason.loggedOut||code===401||code===403){global.pendingPair.delete(number);global.sleepingBots.delete(number);fs.remove(sessionPath).catch(()=>{});return}
+   if(!sock.authState.creds.registered)return;
    if(reconnecting.has(number))return;reconnecting.add(number);
-   const delay=code===515?2000:10000;console.log(`🔄 Reconnecting in ${delay/1000}s`);
-   setTimeout(()=>{reconnecting.delete(number);startBot(number).catch(e=>console.log(e.message))},delay);
+   setTimeout(()=>{reconnecting.delete(number);startBot(number).catch(e=>console.log(e.message))},code===515?2000:10000);
   }
  });
-
  sock.ev.on('messages.update',async updates=>{
   if(!settings.antidelete)return;
   for(const upd of updates){try{
    if(!(upd.update?.messageStubType===1||upd.update?.message===null))continue;
    const c=global.msgCache.get(upd.key.id);if(!c)continue;const ownerJid=OWNER+'@s.whatsapp.net';
-   await sock.sendMessage(ownerJid,{text:`🗑️ *ANTI-DELETE*\n\n👤 From: @${c.sender.split('@')[0]}\n💬 Chat: ${c.chat}\n📝 Deleted:\n${c.text||'(media / no text)'}`,mentions:[c.sender]}).catch(()=>{});
-   if(c.buffer&&c.type==='image')await sock.sendMessage(ownerJid,{image:c.buffer,caption:'🗑️ Deleted image recovered'}).catch(()=>{});
-   if(c.buffer&&c.type==='video')await sock.sendMessage(ownerJid,{video:c.buffer,caption:'🗑️ Deleted video recovered'}).catch(()=>{});
-  }catch(e){console.log('Antidelete error',e.message)}}
+   await sock.sendMessage(ownerJid,{text:`🗑️ *ANTI-DELETE*\n\n👤 From: @${c.sender.split('@')[0]}\n💬 Chat: ${c.chat}\n📝 Deleted:\n${c.text||'(media)'}`,mentions:[c.sender]}).catch(()=>{});
+   if(c.buffer&&c.type==='image')await sock.sendMessage(ownerJid,{image:c.buffer,caption:'🗑️ Deleted image'}).catch(()=>{});
+   if(c.buffer&&c.type==='video')await sock.sendMessage(ownerJid,{video:c.buffer,caption:'🗑️ Deleted video'}).catch(()=>{});
+  }catch{}}
  });
-
  sock.ev.on('group-participants.update',async({id,participants,action,author})=>{
   try{
    const botJid=sock.user?.id?.split(':')[0]+'@s.whatsapp.net',ownerJid=OWNER+'@s.whatsapp.net';
@@ -142,25 +133,23 @@ async function startBot(number){
     const now=Date.now(),key=author+'|'+id;let t=global.gcbanTracker.get(key)||{count:0,time:now};
     if(now-t.time>10000)t={count:0,time:now};t.count+=participants.length;t.time=now;global.gcbanTracker.set(key,t);
     if(t.count>=2){global.gcbanTracker.delete(key);const meta=await sock.groupMetadata(id).catch(()=>null);
-     if(meta?.participants?.find(p=>p.id===botJid)?.admin){await sock.groupParticipantsUpdate(id,[author],'demote').catch(()=>{});await sock.groupParticipantsUpdate(id,[author],'remove').catch(()=>{});await sock.sendMessage(id,{text:`🛡️ *G4S ANTI-GCBAN*\n@${author.split('@')[0]} mass-kicked. Attacker removed!`,mentions:[author]}).catch(()=>{});return}}
+     if(meta?.participants?.find(p=>p.id===botJid)?.admin){await sock.groupParticipantsUpdate(id,[author],'demote').catch(()=>{});await sock.groupParticipantsUpdate(id,[author],'remove').catch(()=>{});await sock.sendMessage(id,{text:`🛡️ *ANTI-GCBAN*\n@${author.split('@')[0]} removed!`,mentions:[author]}).catch(()=>{});return}}
    }
    const meta=await sock.groupMetadata(id).catch(()=>null),groupName=meta?.subject||'this group';
    for(const p of participants){const tag='@'+p.split('@')[0];
     if(action==='add'&&global.welcomeGroups.has(id))await sock.sendMessage(id,{text:`👋 Welcome ${tag} to *${groupName}*!\nType .menu`,mentions:[p]});
     if(action==='remove'&&global.goodbyeGroups.has(id))await sock.sendMessage(id,{text:`👋 Goodbye ${tag}!`,mentions:[p]});}
-  }catch(e){console.log('welcome/antigcban error',e.message)}
+  }catch{}
  });
-
  sock.ev.on('groups.update',async updates=>{
   if(!settings.antigcban)return;
   for(const u of updates){try{
    if(u.announce!==true)continue;const author=u.author||'',num=String(author).split('@')[0].replace(/[^0-9]/g,'');
-   if(num===OWNER||num.endsWith('786436908')||author===sock.user.id)continue;
+   if(num===OWNER||num.endsWith(OWNER.slice(-9))||author===sock.user.id)continue;
    await sock.groupSettingUpdate(u.id,'not_announcement').catch(()=>{});
-   await sock.sendMessage(u.id,{text:`🛡️ *ANTIGCBAN*\n@${author.split('@')[0]} tried to close this group. I reopened it.`,mentions:[author]}).catch(()=>{});
+   await sock.sendMessage(u.id,{text:`🛡️ *ANTIGCBAN*\n@${author.split('@')[0]} tried to close group. Reopened.`,mentions:[author]}).catch(()=>{});
   }catch{}}
  });
-
  sock.ev.on('messages.upsert',async({messages})=>{
   for(let m of messages){try{
    if(m.key.remoteJid==='status@broadcast'){
@@ -172,11 +161,11 @@ async function startBot(number){
      if(m.message?.imageMessage)await sock.sendMessage(ownerJid,{image:await dl(m.message.imageMessage,'image'),caption:`👀 *STATUS from @${sender.split('@')[0]}*\n${cap}`,mentions:[sender]}).catch(()=>{});
      else if(m.message?.videoMessage)await sock.sendMessage(ownerJid,{video:await dl(m.message.videoMessage,'video'),caption:`👀 *STATUS from @${sender.split('@')[0]}*\n${cap}`,mentions:[sender]}).catch(()=>{});
      else if(cap)await sock.sendMessage(ownerJid,{text:`👀 *STATUS from @${sender.split('@')[0]}*\n\n${cap}`,mentions:[sender]}).catch(()=>{});
-    }catch(e){console.log('Antistatus error',e.message)}}
+    }catch{}}
     continue;
    }
    if(!m.message)continue;
-   const text=m.message.conversation||m.message.extendedTextMessage?.text||m.message.imageMessage?.caption||'';
+   const text=m.message.conversation||m.message.extendedTextMessage?.text||m.message.imageMessage?.caption||m.message.videoMessage?.caption||'';
    if(settings.antidelete&&m.key.id){try{
     let buf=null,type=null;
     if(m.message.imageMessage){type='image';try{buf=await dl(m.message.imageMessage,'image')}catch{}}
@@ -187,202 +176,211 @@ async function startBot(number){
    }catch{}}
    if(m.message?.protocolMessage?.type===0&&settings.antidelete){
     const o=deletedCache.get(m.message.protocolMessage.key.id);
-    if(o){const deleter=m.key.participant||m.key.remoteJid,ot=o.message?.conversation||o.message?.extendedTextMessage?.text||o.message?.imageMessage?.caption||o.message?.videoMessage?.caption||'(media)';
-     await sock.sendMessage(m.key.remoteJid,{text:`🛡️ *ANTIDELETE | G4S*\n👀 @${deleter.split('@')[0]} deleted:\n\n${ot}`,mentions:[deleter]}).catch(()=>{})}
+    if(o){const deleter=m.key.participant||m.key.remoteJid,ot=o.message?.conversation||o.message?.extendedTextMessage?.text||o.message?.imageMessage?.caption||'(media)';
+     await sock.sendMessage(m.key.remoteJid,{text:`🛡️ *ANTIDELETE*\n👀 @${deleter.split('@')[0]} deleted:\n\n${ot}`,mentions:[deleter]}).catch(()=>{})}
     continue;
    }
-   if(settings.anticrash!==false&&global.antiCrash!==false){
-    if(text.length>50000||(m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length||0)>100||JSON.stringify(m).length>200000)continue;
-   }
+   if(settings.anticrash!==false&&(text.length>50000||(m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length||0)>100||JSON.stringify(m).length>200000))continue;
    if(m.key.fromMe&&!text.startsWith('.'))continue;
    if(settings.autoread)await sock.readMessages([m.key]).catch(()=>{});
    if(settings.antibot&&m.key.remoteJid.endsWith('@g.us')&&m.key.id.startsWith('BAE5'))await sock.groupParticipantsUpdate(m.key.remoteJid,[m.key.participant],'remove').catch(()=>{});
-
-   const from=m.key.remoteJid,senderId=m.key.participant||m.key.remoteJid,rawSender=senderId;
-   const senderNum=String(rawSender).split('@')[0].replace(/[^0-9]/g,''),altNum=String(m.key.participantAlt||'').split('@')[0].replace(/[^0-9]/g,'');
-   const isOwner=m.key.fromMe||senderNum===OWNER||altNum===OWNER||senderNum.endsWith(OWNER.slice(-9))||altNum.endsWith(OWNER.slice(-9));
+   const from=m.key.remoteJid,senderId=m.key.participant||m.key.remoteJid;
+   const senderNum=String(senderId).split('@')[0].replace(/[^0-9]/g,''),altNum=String(m.key.participantAlt||m.key.remoteJidAlt||'').split('@')[0].replace(/[^0-9]/g,'');
+   const isOwner=m.key.fromMe||senderNum.endsWith(OWNER.slice(-9))||altNum.endsWith(OWNER.slice(-9));
    const reply=t=>sock.sendMessage(from,typeof t==='string'?{text:t}:t,{quoted:m});
    let isSudo=isOwner;
    try{
     let sList=loadJson('sudo.json',[]);if(!Array.isArray(sList))sList=[];
-    if(!sList.includes(OWNER)){sList.unshift(OWNER);saveJson('sudo.json',sList.slice(0,5))}
-    if(sList.some(n=>senderNum.endsWith(String(n).slice(-9))||altNum.endsWith(String(n).slice(-9))))isSudo=true;
+    sList=sList.map(x=>String(x).replace(/[^0-9]/g,'')).filter(Boolean);
+    if(!sList.some(n=>n.endsWith(OWNER.slice(-9)))){sList.unshift(OWNER);saveJson('sudo.json',sList)}
+    if(sList.some(n=>senderNum.endsWith(n.slice(-9))||(altNum&&altNum.endsWith(n.slice(-9)))))isSudo=true;
     const md=loadJson('mode.json',{mode:'public'});
-    if(md.mode==='private'&&!isOwner&&!isSudo){const low=text.trim().toLowerCase();if(!['.menu','.ping','.owner','.alive'].includes(low))continue}
-   }catch{}
-
+    if(md.mode==='private'&&!isSudo&&!['.menu','.ping','.owner','.alive'].includes(text.trim().toLowerCase()))continue;
+   }catch(e){console.log('sudo error',e.message)}
    const antistatusCmd=commands.get('antistatus');
-   if(antistatusCmd?.check&&from.endsWith('@g.us')&&!isOwner&&!text.startsWith('.')){
-    if(await antistatusCmd.check({sock,from,m,sender:senderId,isGroup:true,isOwner,body:text,reply,PREFIX:'.'}).catch(()=>false))continue;
+   if(antistatusCmd?.check&&from.endsWith('@g.us')&&!isSudo&&!text.startsWith('.')){
+    if(await antistatusCmd.check({sock,from,m,sender:senderId,isGroup:true,isOwner:isSudo,realOwner:isOwner,isSudo,body:text,reply,PREFIX:'.'}).catch(()=>false))continue;
    }
-
-   if(settings.antilink&&from.endsWith('@g.us')&&!isOwner&&/https?:\/\/|www\.|wa\.me|t\.me|chat\.whatsapp\.com|instagram\.com|tiktok\.com|facebook\.com|youtube\.com|youtu\.be/i.test(text)){
-    let botAdmin=false;try{const meta=await sock.groupMetadata(from);botAdmin=!!meta.participants.find(p=>p.id===sock.user.id)?.admin}catch{}
-    if(!botAdmin){await reply('⚠️ Antilink ON but I am NOT admin. Make me admin 👑');continue}
-    await sock.sendMessage(from,{delete:m.key}).catch(()=>{});
-    const k=`${from}-${senderId}`,warns=(linkWarns.get(k)||0)+1;linkWarns.set(k,warns);
-    if(settings.antilinkAction==='kick'||warns>=2){linkWarns.delete(k);await sock.sendMessage(from,{text:`🚨 @${senderId.split('@')[0]} sent link ${warns}x - KICKED!`,mentions:[senderId]}).catch(()=>{});await sock.groupParticipantsUpdate(from,[senderId],'remove').catch(()=>{})}
-    else await sock.sendMessage(from,{text:`⚠️ *ANTILINK WARNING 1/2*\n@${senderId.split('@')[0]} Don't send links! Next = KICK`,mentions:[senderId]}).catch(()=>{});
+   const linkRegex=/(https?:\/\/|www\.|wa\.me\/|chat\.whatsapp\.com\/|whatsapp\.com\/channel\/|t\.me\/|bit\.ly\/|\b[a-z0-9-]+\.(com|net|org|io|me|co|za|xyz|link|site|online)\b)/i;
+   if(settings.antilink&&from.endsWith('@g.us')&&!isSudo&&linkRegex.test(text)){
+    try{
+     const meta=await sock.groupMetadata(from);
+     const botP=meta.participants.find(p=>String(p.id).split('@')[0].replace(/[^0-9]/g,'').endsWith(number.slice(-9))||String(p.phoneNumber||'').replace(/[^0-9]/g,'').endsWith(number.slice(-9)));
+     const senderP=meta.participants.find(p=>p.id===senderId);
+     if(!senderP?.admin){
+      if(!botP?.admin){await reply('⚠️ Link detected, but bot is not admin');continue}
+      await sock.sendMessage(from,{delete:m.key}).catch(()=>{});
+      const k=`${from}-${senderId}`,w=(linkWarns.get(k)||0)+1;linkWarns.set(k,w);
+      if(settings.antilinkAction==='kick'||w>=2){linkWarns.delete(k);await sock.groupParticipantsUpdate(from,[senderId],'remove').catch(()=>{});await sock.sendMessage(from,{text:`🚫 @${senderNum} kicked for link`,mentions:[senderId]})}
+      else await sock.sendMessage(from,{text:`⚠️ @${senderNum} no links! Warning ${w}/2`,mentions:[senderId]});
+     }
+    }catch(e){console.log('antilink',e.message)}
     continue;
    }
-
-   if(settings.antigcban&&from.endsWith('@g.us')&&!isOwner&&!text.startsWith('.')){
+   if(settings.antigcban&&from.endsWith('@g.us')&&!isSudo&&!text.startsWith('.')){
     let sAdmin=false,bAdmin=false;
-    try{const meta=await sock.groupMetadata(from);sAdmin=!!meta.participants.find(p=>p.id===senderId)?.admin;bAdmin=!!meta.participants.find(p=>p.id===sock.user.id)?.admin}catch{}
+    try{const meta=await sock.groupMetadata(from);sAdmin=!!meta.participants.find(p=>p.id===senderId)?.admin;bAdmin=!!meta.participants.find(p=>String(p.id).split('@')[0].replace(/[^0-9]/g,'').endsWith(number.slice(-9)))?.admin}catch{}
     if(!sAdmin&&bAdmin){
-     const mentions=m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length||0,msgSize=JSON.stringify(m).length;
-     let reason=null;
-     if(text.length>50000)reason='Too long text';else if(mentions>50)reason=`Mass mention (${mentions})`;else if(msgSize>200000)reason='Oversized message';
-     else if(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]{10,}/.test(text))reason='Invisible crash characters';
+     const mentions=m.message.extendedTextMessage?.contextInfo?.mentionedJid?.length||0;let reason=null;
+     if(text.length>50000)reason='Too long';else if(mentions>50)reason='Mass mention';
+     else if(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]{10,}/.test(text))reason='Crash characters';
      else if((text.match(/[\u{1F000}-\u{1FAFF}]/gu)||[]).length>50)reason='Emoji spam';
-     if(reason){await sock.sendMessage(from,{delete:m.key}).catch(()=>{});await sock.sendMessage(from,{text:`🛡️ *ANTIGCBAN*\n@${senderId.split('@')[0]} REMOVED!\nReason: ${reason}`,mentions:[senderId]}).catch(()=>{});await sock.groupParticipantsUpdate(from,[senderId],'remove').catch(()=>{});continue}
+     if(reason){await sock.sendMessage(from,{delete:m.key}).catch(()=>{});await sock.sendMessage(from,{text:`🛡️ *ANTIGCBAN*\n@${senderNum} REMOVED!\n${reason}`,mentions:[senderId]}).catch(()=>{});await sock.groupParticipantsUpdate(from,[senderId],'remove').catch(()=>{});continue}
     }
    }
-
-   if(text.trim().toLowerCase()==='.myid'){await reply(`Your ID:\nparticipant: ${m.key.participant||'none'}\nparticipantAlt: ${m.key.participantAlt||'none'}\nremoteJid: ${from}\nfromMe: ${m.key.fromMe}\nisOwner: ${isOwner}\npushName: ${m.pushName||'none'}`);continue}
-
+   if(text.trim().toLowerCase()==='.myid'){await reply(`participant: ${m.key.participant||'none'}\nparticipantAlt: ${m.key.participantAlt||'none'}\nremoteJid: ${from}\nfromMe: ${m.key.fromMe}\nisOwner: ${isOwner}\nisSudo: ${isSudo}\nsenderNum: ${senderNum}\naltNum: ${altNum}`);continue}
    const chatbotData=loadJson('chatbot.json',{});
-   if(chatbotData[from]===true&&!text.startsWith('.')&&text&&!m.key.fromMe){
+   if(chatbotData[from]===true&&!text.startsWith('.')&&text&&!m.key.fromMe&&!global.sleepingBots.has(number)){
     let ai=null;
-    for(const model of['openai','mistral']){try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: '+text)}?model=${model}`,{timeout:20000});if(typeof r.data==='string'&&r.data.length>1){ai=r.data;break}}catch{}}
-    await sock.sendMessage(from,{text:ai||"Sharp sharp, I heard you bro 😎 Say that again."},{quoted:m});continue;
+    for(const model of['openai','mistral']){try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Licco, sharp helpful SA bro, G4S, short replies. User: '+text)}?model=${model}`,{timeout:20000});if(typeof r.data==='string'&&r.data.length>1){ai=r.data;break}}catch{}}
+    await sock.sendMessage(from,{text:ai||"Sharp sharp, say that again bro 🫈"},{quoted:m});continue;
    }
    if(!text.startsWith('.'))continue;
    const args=text.slice(1).trim().split(/\s+/),cmd=(args[0]||'').toLowerCase(),arg=args[1]?.toLowerCase();
-   const reactMap={menu:'📜',ping:'🏓',alive:'✅',owner:'👑',vv:'👀',vv2:'👀',sticker:'🎨',play:'🎵',song:'🎵',tiktok:'🎬',ai:'🤖',gpt:'🤖',chatbot:'🤖',tagall:'📢',kick:'👢',anticrash:'🛡️',antilink:'🔗',antidelete:'🛡️',botimage:'🤖',heist:'🎭',bal:'💰',daily:'🎁',mode:'⚙️',repo:'💻',antigcban:'🛡️',haul:'🚛',taxi:'🚕',slots:'🎰',antistatus:'📱'};
+   if(cmd==='sleep'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}global.sleepingBots.add(number);await reply('😴 Bot sleeping. Type .wake');continue}
+   if(cmd==='wake'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}global.sleepingBots.delete(number);await reply('☀️ Bot awake');continue}
+   if(global.sleepingBots.has(number))continue;
+   if(['sudo','addsudo','delsudo','removesudo','setsudo'].includes(cmd)&&!isOwner){await reply('❌ Only real owner can change sudo 👑');continue}
+   const reactMap={menu:'📜',ping:'🏓',alive:'✅',owner:'👑',vv:'👀',vv2:'👀',sticker:'🎨',play:'🎵',song:'🎵',tiktok:'🎬',licco:'🫈',chatbot:'🤖',tagall:'📢',kick:'👢',anticrash:'🛡️',antilink:'🔗',antidelete:'🛡️',botimage:'🤖',heist:'🎭',bal:'💰',daily:'🎁',mode:'⚙️',repo:'💻',antigcban:'🛡️',haul:'🚛',taxi:'🚕',slots:'🎰',antistatus:'📱',news:'📰',grammar:'✍️'};
    await sock.sendMessage(from,{react:{text:reactMap[cmd]||'🔥',key:m.key}}).catch(()=>{});
-
    if(cmd==='mode'){
-    if(!isOwner){await reply('❌ Only owner 👑');continue}
+    if(!isSudo){await reply('❌ Owner/Sudo only');continue}
     let md=loadJson('mode.json',{mode:'public'});
     if(arg==='private'||arg==='public'){md.mode=arg;saveJson('mode.json',md);await reply(arg==='private'?'🔒 Mode: PRIVATE':'🌍 Mode: PUBLIC');continue}
     await reply(`Current mode: ${md.mode.toUpperCase()}\n.mode public\n.mode private`);continue;
    }
-   if(['ai','gpt','ask','chat'].includes(cmd)){
-    const prompt=args.slice(1).join(' ');if(!prompt){await reply('Ask me something 😎\n.ai who is best in KZN?');continue}
-    await reply('🧠 Thinking...');
-    try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent('You are Da Licco, funny cool SA bot from Stanger KZN, mix English + Zulu slang, short replies max 2 sentences. User: '+prompt)}?model=openai`,{timeout:30000});await reply(String(r.data))}catch{await reply('❌ Brain lag, try again')}
+   if(cmd==='licco'){
+    const p=args.slice(1).join(' ');if(!p){await reply('🫈 Ask me: .licco what is...');continue}
+    const hist=global.aiMemory.get(senderId)||[];
+    const system=`You are Licco, Da Licco's AI bro, G4S squad. Talk sharp, natural, helpful, a bit playful, South African style, use 🫈 sometimes. Never say ChatGPT or Pollinations. Owner is Da Licco Sakhile. If owner/sudo, respect them. Short WhatsApp answers unless code.`;
+    const prompt=`${system}\n\nPrevious:\n${hist.join('\n')}\n\nUser: ${p}\nLicco:`;
+    try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=openai`,{timeout:30000});
+     const ans=String(r.data).trim().slice(0,3500);hist.push(`User: ${p}`,`Licco: ${ans}`);global.aiMemory.set(senderId,hist.slice(-10));await reply(ans);
+    }catch{await reply('❌ Brain lag, try again')}
     continue;
    }
-   // ECONOMY
+   if(cmd==='clearai'){global.aiMemory.delete(senderId);await reply('🧹 Memory cleared');continue}
+   if(cmd==='news'){
+    const feeds={sa:'https://feeds.news24.com/articles/news24/TopStories/rss',world:'https://feeds.bbci.co.uk/news/world/rss.xml',tech:'https://feeds.bbci.co.uk/news/technology/rss.xml',sport:'https://feeds.bbci.co.uk/sport/rss.xml',business:'https://feeds.bbci.co.uk/news/business/rss.xml'};
+    const cat=feeds[arg]?arg:'sa';
+    try{const r=await axios.get(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feeds[cat])}`,{timeout:20000});
+     const items=r.data.items?.slice(0,5);if(!items?.length)throw 0;
+     await reply(`📰 *${cat.toUpperCase()} NEWS*\n\n`+items.map((n,i)=>`${i+1}. *${n.title}*\n${n.link}`).join('\n\n')+`\n\n.news sa/world/tech/sport/business`);
+    }catch{await reply('❌ News failed')}
+    continue;
+   }
+   if(cmd==='grammar'||cmd==='correct'){
+    const p=args.slice(1).join(' ')||m.message.extendedTextMessage?.contextInfo?.quotedMessage?.conversation||m.message.extendedTextMessage?.contextInfo?.quotedMessage?.extendedTextMessage?.text;
+    if(!p){await reply('✍️ .grammar I is going home');continue}
+    try{const prompt=`Correct grammar only. Reply exactly:\n✅ Corrected: [sentence]\n❌ Wrong: [short reason or None]\nKeep slang/Zulu if intentional. Sentence: "${p}"`;
+     const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=openai`,{timeout:30000});await reply(String(r.data).trim());
+    }catch{await reply('❌ Grammar failed')}
+    continue;
+   }
    let eco=loadJson('economy.json',{});if(!eco[senderId])eco[senderId]={coins:1000};
    const coolCheck=(file,wait)=>{let c=loadJson(file,{}),now=Date.now(),last=c[senderId]||0;if(now-last<wait)return Math.ceil((wait-(now-last))/60000);c[senderId]=now;saveJson(file,c);return 0};
    if(['heist','rob','steal'].includes(cmd)){
-    const w=coolCheck('heist-cooldown.json',5*60*1000);if(w){await reply(`⏳ Wait ${w} min before you rob again.`);continue}
+    const w=coolCheck('heist-cooldown.json',300000);if(w){await reply(`⏳ Wait ${w} min`);continue}
     const places=['Richards Bay','FNB Bank','Spar','Casino','Shoprite',"Da Licco's House","Olwethu's Haulage"],place=places[Math.floor(Math.random()*places.length)];
-    if(Math.random()<0.45){const won=Math.floor(Math.random()*4500)+500;eco[senderId].coins+=won;saveJson('economy.json',eco);await reply(`🎭 *HEIST SUCCESS!*\nYou robbed ${place}\n💰 Stolen: R${won}\n💼 Balance: R${eco[senderId].coins}`)}
-    else{const lost=Math.floor(Math.random()*800)+200;eco[senderId].coins=Math.max(0,eco[senderId].coins-lost);saveJson('economy.json',eco);await reply(`🚨 *CAUGHT!*\nSAPS caught you at ${place}! Paid R${lost} bail.\n💼 Balance: R${eco[senderId].coins}`)}
+    if(Math.random()<0.45){const won=Math.floor(Math.random()*4500)+500;eco[senderId].coins+=won;saveJson('economy.json',eco);await reply(`🎭 *HEIST SUCCESS!*\n${place}\n💰 R${won}\n💼 R${eco[senderId].coins}`)}
+    else{const lost=Math.floor(Math.random()*800)+200;eco[senderId].coins=Math.max(0,eco[senderId].coins-lost);saveJson('economy.json',eco);await reply(`🚨 *CAUGHT!*\n${place} Paid R${lost}\n💼 R${eco[senderId].coins}`)}
     continue;
    }
-   if(['balance','bal','coins','money'].includes(cmd)){await reply(`💰 *YOUR BALANCE*\n💵 Coins: R${eco[senderId].coins}\nUse .heist / .daily`);continue}
-   if(cmd==='daily'){
-    let daily=loadJson('daily.json',{}),now=Date.now();
-    if(now-(daily[senderId]||0)<86400000){await reply('❌ Already claimed today!');continue}
-    eco[senderId].coins+=1000;daily[senderId]=now;saveJson('economy.json',eco);saveJson('daily.json',daily);
-    await reply(`🎁 *DAILY REWARD!*\n+ R1000\n💼 Balance: R${eco[senderId].coins}`);continue;
-   }
-   if(cmd==='haul'){
-    const w=coolCheck('haul-cooldown.json',3*60*1000);if(w){await reply(`⏳ Truck loading. Wait ${w} min.`);continue}
-    const routes=["Olwethu's Haulage → Richards Bay","Richards Bay → Stanger","Stanger → Durban","Richards Bay → Empangeni"],route=routes[Math.floor(Math.random()*routes.length)];
-    if(Math.random()<0.25){const lost=Math.floor(Math.random()*500)+200;eco[senderId].coins=Math.max(0,eco[senderId].coins-lost);saveJson('economy.json',eco);await reply(`🚛 *HAUL FAILED!*\n${route}\n💥 Paid R${lost} repairs.\n💼 Balance: R${eco[senderId].coins}`)}
-    else{const won=Math.floor(Math.random()*2500)+500;eco[senderId].coins+=won;saveJson('economy.json',eco);await reply(`🚛 *HAUL SUCCESS!*\n${route}\n💰 Earned: R${won}\n💼 Balance: R${eco[senderId].coins}`)}
-    continue;
-   }
-   if(cmd==='taxi'){
-    const w=coolCheck('taxi-cooldown.json',2*60*1000);if(w){await reply(`⏳ Taxi on trip. Wait ${w} min.`);continue}
-    const trips=["Stanger → Richards Bay","Richards Bay → Stanger","Stanger Rank → Beach","KwaDukuza → Stanger"],trip=trips[Math.floor(Math.random()*trips.length)];
-    if(Math.random()<0.3){const fine=Math.floor(Math.random()*400)+100;eco[senderId].coins=Math.max(0,eco[senderId].coins-fine);saveJson('economy.json',eco);await reply(`🚕 *ROADBLOCK!*\n${trip}\n🚨 Fine: R${fine}\n💼 Balance: R${eco[senderId].coins}`)}
-    else{const won=Math.floor(Math.random()*1200)+300;eco[senderId].coins+=won;saveJson('economy.json',eco);await reply(`🚕 *TAXI DONE!*\n${trip}\n💰 Earned: R${won}\n💼 Balance: R${eco[senderId].coins}`)}
-    continue;
-   }
+   if(['balance','bal','coins','money'].includes(cmd)){await reply(`💰 R${eco[senderId].coins}`);continue}
+   if(cmd==='daily'){let daily=loadJson('daily.json',{}),now=Date.now();
+    if(now-(daily[senderId]||0)<86400000){await reply('❌ Already claimed');continue}
+    eco[senderId].coins+=1000;daily[senderId]=now;saveJson('economy.json',eco);saveJson('daily.json',daily);await reply(`🎁 +R1000\n💼 R${eco[senderId].coins}`);continue}
+   if(cmd==='haul'){const w=coolCheck('haul-cooldown.json',180000);if(w){await reply(`⏳ Wait ${w} min`);continue}
+    const routes=["Olwethu's Haulage → Richards Bay","Richards Bay → Stanger","Stanger → Durban"],route=routes[Math.floor(Math.random()*routes.length)];
+    if(Math.random()<0.25){const lost=Math.floor(Math.random()*500)+200;eco[senderId].coins=Math.max(0,eco[senderId].coins-lost);saveJson('economy.json',eco);await reply(`🚛 *FAILED* ${route}\n💥 R${lost}\n💼 R${eco[senderId].coins}`)}
+    else{const won=Math.floor(Math.random()*2500)+500;eco[senderId].coins+=won;saveJson('economy.json',eco);await reply(`🚛 *SUCCESS* ${route}\n💰 R${won}\n💼 R${eco[senderId].coins}`)}continue}
+   if(cmd==='taxi'){const w=coolCheck('taxi-cooldown.json',120000);if(w){await reply(`⏳ Wait ${w} min`);continue}
+    const trips=["Stanger → Richards Bay","Richards Bay → Stanger","KwaDukuza → Stanger"],trip=trips[Math.floor(Math.random()*trips.length)];
+    if(Math.random()<0.3){const fine=Math.floor(Math.random()*400)+100;eco[senderId].coins=Math.max(0,eco[senderId].coins-fine);saveJson('economy.json',eco);await reply(`🚕 *ROADBLOCK* ${trip}\n🚨 R${fine}\n💼 R${eco[senderId].coins}`)}
+    else{const won=Math.floor(Math.random()*1200)+300;eco[senderId].coins+=won;saveJson('economy.json',eco);await reply(`🚕 *DONE* ${trip}\n💰 R${won}\n💼 R${eco[senderId].coins}`)}continue}
    if(cmd==='slots'||cmd==='slot'){
     let bet=args[1]?.toLowerCase()==='all'?eco[senderId].coins:(parseInt(args[1])||100);
-    if(bet<=0){await reply('Example: .slots 100');continue}
-    if(bet>eco[senderId].coins){await reply(`❌ You only have R${eco[senderId].coins}`);continue}
+    if(bet<=0||bet>eco[senderId].coins){await reply(`❌ Balance R${eco[senderId].coins}`);continue}
     const sym=['🍒','🍋','🔔','💎','7️⃣','🚛','👑'],a=sym[Math.floor(Math.random()*7)],b=sym[Math.floor(Math.random()*7)],c=sym[Math.floor(Math.random()*7)],line=`${a} | ${b} | ${c}`;
-    if(a===b&&b===c){eco[senderId].coins+=bet*5;await reply(`🎰 *JACKPOT!*\n${line}\n🏆 Won: R${bet*5}\n💼 Balance: R${eco[senderId].coins}`)}
-    else if(a===b||b===c||a===c){eco[senderId].coins+=bet*2;await reply(`🎰 *SMALL WIN!*\n${line}\n✅ Won: R${bet*2}\n💼 Balance: R${eco[senderId].coins}`)}
-    else{eco[senderId].coins-=bet;await reply(`🎰 *LOST!*\n${line}\n❌ Lost: R${bet}\n💼 Balance: R${eco[senderId].coins}`)}
+    if(a===b&&b===c){eco[senderId].coins+=bet*5;await reply(`🎰 *JACKPOT*\n${line}\n🏆 R${bet*5}\n💼 R${eco[senderId].coins}`)}
+    else if(a===b||b===c||a===c){eco[senderId].coins+=bet*2;await reply(`🎰 *WIN*\n${line}\n✅ R${bet*2}\n💼 R${eco[senderId].coins}`)}
+    else{eco[senderId].coins-=bet;await reply(`🎰 *LOST*\n${line}\n❌ R${bet}\n💼 R${eco[senderId].coins}`)}
     saveJson('economy.json',eco);continue;
    }
-
-   const known=['menu','ping','alive','uptime','repo','sc','script','source','owner','botimage','botpic','botimg','antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban','resetwarn','unwarn','delstatus','tagall','kick','sticker','google','search','g','imagine','draw','img','fb','facebook','ig','insta','instagram','tt','tiktok','ephoto','ephoto1','mode','ai','gpt','ask','chat','heist','rob','steal','balance','bal','coins','money','daily','haul','taxi','slots','slot','myid'];
+   const known=['menu','ping','alive','uptime','repo','sc','script','source','owner','botimage','botpic','botimg','antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban','resetwarn','unwarn','delstatus','tagall','kick','sticker','google','search','g','imagine','draw','img','fb','facebook','ig','insta','instagram','tt','tiktok','ephoto','ephoto1','mode','licco','clearai','news','grammar','correct','sleep','wake','heist','rob','steal','balance','bal','coins','money','daily','haul','taxi','slots','slot','myid'];
    if(!commands.has(cmd)&&!known.includes(cmd)){
     const all=[...new Set([...commands.keys(),...known])];
     const lev=(a,b)=>{const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=0;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]};
     let best=null,score=999;for(const c of all){const s=lev(cmd,c);if(s<score){score=s;best=c}}
-    await reply(score<=2?`❌ *Command Not Found*\nYou typed: *.${cmd}*\nDid you mean *.${best}*?`:`❌ *Command Not Found*\nYou typed: *.${cmd}*\nType *.menu*`);continue;
+    await reply(score<=2?`❌ *.${cmd}* Did you mean *.${best}*?`:`❌ *.${cmd}* Type *.menu*`);continue;
    }
    const plugin=commands.get(cmd);
-   if(plugin){try{await plugin.execute({sock,from,m,reply,args,arg,command:cmd,body:text,OWNER,isOwner,isSudo,downloadContentFromMessage,commands,MENU,settings})}catch(e){console.log('Plugin error',cmd,e.message);await reply('Error: '+e.message).catch(()=>{})}continue}
-
+   if(plugin){try{await plugin.execute({sock,from,m,reply,args,arg,command:cmd,body:text,OWNER,isOwner:isSudo,realOwner:isOwner,isSudo,senderId,senderNum,downloadContentFromMessage,commands,MENU,settings})}catch(e){console.log('Plugin error',cmd,e.message);await reply('Error: '+e.message).catch(()=>{})}continue}
    if(cmd==='menu'){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:MENU},{quoted:m})}catch{await reply(MENU)}continue}
-   if(cmd==='ping'){const s=Date.now(),sent=await sock.sendMessage(from,{text:'*DA-LICCO-MD Testing Speed...* 💨'},{quoted:m});await sock.sendMessage(from,{text:`*DA-LICCO-MD ${Date.now()-s}ms 💨*`,edit:sent.key}).catch(()=>reply(`*DA-LICCO-MD ${Date.now()-s}ms 💨*`));continue}
-   if(cmd==='uptime'){const sec=Math.floor(process.uptime());await reply(`⏱️ *UPTIME*\n${Math.floor(sec/86400)}d ${Math.floor(sec%86400/3600)}h ${Math.floor(sec%3600/60)}m ${sec%60}s`);continue}
-   if(cmd==='alive'){const sec=Math.floor(process.uptime()),md=loadJson('mode.json',{mode:'public'});await reply(`🤖 *DA-LICCO MD | G4S*\n✅ Alive!\n⏱️ ${Math.floor(sec/3600)}h ${Math.floor(sec%3600/60)}m ${sec%60}s\n⚙️ Mode: ${md.mode.toUpperCase()}\n🛡️ Anti-Gcban: ${settings.antigcban?'ON ✅':'OFF ❌'}\n👑 Da Licco Sakhile`);continue}
-   if(['repo','sc','script','source'].includes(cmd)){const t=`💻 *DA-LICCO MD*\nhttps://github.com/DaliccoSakhile09/Da-Licco-MD`;try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:t},{quoted:m})}catch{await reply(t)}continue}
-   if(cmd==='owner'){await reply(`👑 *OWNER INFO*\n👤 Da Licco Sakhile\n🆔 dalicco_sakhile1\n🛡️ G4S\n📱 +${OWNER}\nhttps://wa.me/${OWNER}`);continue}
-   if(['botimage','botpic','botimg'].includes(cmd)){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:`🤖 *DA-LICCO MD | G4S*\n👑 Da Licco Sakhile`},{quoted:m})}catch(e){await reply('Botimage failed: '+e.message)}continue}
-   if(['antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban'].includes(cmd)){
-    if(cmd==='antigcban'&&!isOwner){await reply('❌ Only owner 👑');continue}
+   if(cmd==='ping'){const s=Date.now(),sent=await sock.sendMessage(from,{text:'*DA-LICCO-MD Testing...* 💨'},{quoted:m});await sock.sendMessage(from,{text:`*DA-LICCO-MD ${Date.now()-s}ms 💨*`,edit:sent.key}).catch(()=>reply(`*${Date.now()-s}ms*`));continue}
+   if(cmd==='uptime'){const sec=Math.floor(process.uptime());await reply(`⏱️ ${Math.floor(sec/86400)}d ${Math.floor(sec%86400/3600)}h ${Math.floor(sec%3600/60)}m ${sec%60}s`);continue}
+   if(cmd==='alive'){const sec=Math.floor(process.uptime()),md=loadJson('mode.json',{mode:'public'});await reply(`🤖 *DA-LICCO MD*\n✅ Alive ${Math.floor(sec/3600)}h ${Math.floor(sec%3600/60)}m\n⚙️ ${md.mode.toUpperCase()}\n👑 Da Licco`);continue}
+   if(['repo','sc','script','source'].includes(cmd)){await reply(`💻 https://github.com/DaliccoSakhile09/Da-Licco-MD`);continue}
+   if(cmd==='owner'){await reply(`👑 *OWNER*\nDa Licco Sakhile\n📱 +${OWNER}\nhttps://wa.me/${OWNER}`);continue}
+   if(['botimage','botpic','botimg'].includes(cmd)){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:'🤖 *DA-LICCO MD*'},{quoted:m})}catch(e){await reply(e.message)}continue}
+   if(cmd==='antilink'){
+    if(!isSudo){await reply('❌ Owner/Sudo only');continue}
+    if(!arg){await reply(`Antilink: ${settings.antilink?'ON':'OFF'} (${settings.antilinkAction})\n.antilink warn/kick/off`);continue}
+    settings.antilink=arg!=='off';settings.antilinkAction=arg==='kick'?'kick':'warn';saveSettingsFile();
+    await reply(`antilink ${settings.antilink?'ON '+settings.antilinkAction:'OFF'}`);continue;
+   }
+   if(['antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban'].includes(cmd)){
+    if(!isSudo){await reply('❌ Owner/Sudo only');continue}
     if(cmd==='anticrash'){settings.anticrash=arg!=='off';global.antiCrash=settings.anticrash}
     else if(cmd==='antigcban')settings.antigcban=arg!=='off';
-    else{settings[cmd]=arg==='on'||arg==='warn'||arg==='kick';if(cmd==='antilink')settings.antilinkAction=arg==='kick'?'kick':'warn'}
+    else settings[cmd]=arg==='on'||arg==='warn'||arg==='kick';
     saveSettingsFile();await reply(`${cmd} ${settings[cmd]?'ON ✅':'OFF ❌'}`);continue;
    }
    if(cmd==='resetwarn'||cmd==='unwarn'){
-    if(!isOwner){await reply('❌ Owner only');continue}
+    if(!isSudo){await reply('❌ Owner/Sudo only');continue}
     const target=m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
-    if(!target){await reply('Tag someone: .resetwarn @user');continue}
-    linkWarns.delete(`${from}-${target}`);await reply(`✅ Warn cleared for @${target.split('@')[0]}`);continue;
+    if(!target){await reply('.resetwarn @user');continue}
+    linkWarns.delete(`${from}-${target}`);await reply('✅ Warn cleared');continue;
    }
-   if(cmd==='delstatus'){await sock.sendMessage('status@broadcast',{delete:m.key}).catch(()=>{});await reply('Status deleted ✅');continue}
+   if(cmd==='delstatus'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}await sock.sendMessage('status@broadcast',{delete:m.key}).catch(()=>{});await reply('✅');continue}
    if(cmd==='tagall'&&from.endsWith('@g.us')){const meta=await sock.groupMetadata(from),mentions=meta.participants.map(p=>p.id);await sock.sendMessage(from,{text:'📢 *TAG ALL*\n'+mentions.map(x=>'@'+x.split('@')[0]).join('\n'),mentions});continue}
    if(cmd==='kick'&&from.endsWith('@g.us')){const target=m.message.extendedTextMessage?.contextInfo?.mentionedJid?.[0]||m.message.extendedTextMessage?.contextInfo?.participant;if(target)await sock.groupParticipantsUpdate(from,[target],'remove').catch(()=>{});continue}
-   if(cmd==='sticker'){
-    try{const img=m.message.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage||m.message.imageMessage;
-     if(!img)await reply('Send/reply to image with .sticker');else await sock.sendMessage(from,{sticker:await dl(img,'image')},{quoted:m});
-    }catch(e){await reply('Sticker failed: '+e.message)}continue;
-   }
+   if(cmd==='sticker'){try{const img=m.message.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage||m.message.imageMessage;
+     if(!img)await reply('Reply image .sticker');else await sock.sendMessage(from,{sticker:await dl(img,'image')},{quoted:m});}catch(e){await reply(e.message)}continue}
    if(['google','search','g'].includes(cmd)){
     const q=args.slice(1).join(' ');if(!q){await reply('🔍 .google Da Licco');continue}
     let ans=null;
-    try{const r=await axios.get(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`,{timeout:15000});ans=r.data?.AbstractText||r.data?.RelatedTopics?.[0]?.Text}catch{}
+    try{const r=await axios.get(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1`,{timeout:15000});ans=r.data?.AbstractText||r.data?.RelatedTopics?.[0]?.Text}catch{}
     if(!ans)try{const r=await axios.get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`,{timeout:15000});ans=r.data?.extract}catch{}
-    if(!ans)try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent('Answer briefly 2-3 sentences: '+q)}?model=mistral`,{timeout:20000});if(typeof r.data==='string')ans=r.data}catch{}
-    await reply(ans?`🔍 *GOOGLE | G4S*\n*Query:* ${q}\n\n${String(ans).slice(0,1500)}`:'❌ Found nothing');continue;
+    if(!ans)try{const r=await axios.get(`https://text.pollinations.ai/${encodeURIComponent('Answer briefly: '+q)}?model=mistral`,{timeout:20000});ans=r.data}catch{}
+    await reply(ans?`🔍 *${q}*\n\n${String(ans).slice(0,1500)}`:'❌ Nothing');continue;
    }
    if(['imagine','draw','img'].includes(cmd)){
-    const prompt=args.slice(1).join(' ');if(!prompt){await reply('🎨 .imagine a lion in Richards Bay');continue}
-    try{const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt+', high quality, detailed')}?width=1024&height=1024&seed=${Math.floor(Math.random()*9999999)}&model=flux&nologo=true`;
-     const r=await axios.get(url,{responseType:'arraybuffer',timeout:90000});
-     await sock.sendMessage(from,{image:Buffer.from(r.data),caption:`🎨 *IMAGINE | G4S*\n${prompt}`},{quoted:m});
-    }catch{await reply('❌ Drawing failed, try again')}continue;
+    const prompt=args.slice(1).join(' ');if(!prompt){await reply('🎨 .imagine lion');continue}
+    try{const r=await axios.get(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt+', high quality')}?width=1024&height=1024&seed=${Math.floor(Math.random()*9999999)}&model=flux&nologo=true`,{responseType:'arraybuffer',timeout:90000});
+     await sock.sendMessage(from,{image:Buffer.from(r.data),caption:`🎨 ${prompt}`},{quoted:m});}catch{await reply('❌ Failed')}continue;
    }
    if(['fb','facebook','ig','insta','instagram','tt','tiktok'].includes(cmd)){
-    const url=args[1];if(!url){await reply(`📥 Send link: .${cmd} https://...`);continue}
+    const url=args[1];if(!url){await reply(`.${cmd} link`);continue}
     const api=cmd.startsWith('f')?'fbdl':cmd.startsWith('i')?'igdl':'tiktok';
     try{const r=await axios.get(`https://adeel-xtech-api.onrender.com/api/${api}?url=${encodeURIComponent(url)}`,{timeout:60000});
      const video=r.data?.result?.video||r.data?.result?.url||r.data?.video||r.data?.download;
-     if(video)await sock.sendMessage(from,{video:{url:video},caption:`📥 *${cmd.toUpperCase()} | G4S*`},{quoted:m});else await reply('❌ Download failed, link must be public');
-    }catch{await reply('❌ Download failed, try again')}continue;
+     if(video)await sock.sendMessage(from,{video:{url:video},caption:`📥 ${cmd}`},{quoted:m});else await reply('❌ Failed');
+    }catch{await reply('❌ Failed')}continue;
    }
    if(cmd==='ephoto'||cmd==='ephoto1'){
     const t=args.slice(1).join(' ');if(!t){await reply('✨ .ephoto Da Licco');continue}
-    try{const url=`https://image.pollinations.ai/prompt/${encodeURIComponent('neon glowing text "'+t+'" on black background')}?width=1024&height=512&model=flux&nologo=true`;
-     const r=await axios.get(url,{responseType:'arraybuffer',timeout:90000});
-     await sock.sendMessage(from,{image:Buffer.from(r.data),caption:'✨ *EPHOTO | G4S*'},{quoted:m});
-    }catch{await reply('❌ Ephoto failed')}continue;
+    try{const r=await axios.get(`https://image.pollinations.ai/prompt/${encodeURIComponent('neon text "'+t+'" black background')}?width=1024&height=512&model=flux&nologo=true`,{responseType:'arraybuffer',timeout:90000});
+     await sock.sendMessage(from,{image:Buffer.from(r.data),caption:'✨ *EPHOTO*'},{quoted:m});}catch{await reply('❌ Failed')}continue;
    }
-  }catch(err){console.log('Message handler error:',err.message)}}
+  }catch(err){console.log('Handler error:',err.message)}}
  });
  return sock;
 }
-
 function waitForSocketReady(sock,timeoutMs=30000){
  return new Promise((resolve,reject)=>{
   if(sock.ws?.readyState===1)return resolve(true);
-  const timer=setTimeout(()=>{sock.ev.off('connection.update',on);reject(new Error('Socket timeout, try again'))},timeoutMs);
+  const timer=setTimeout(()=>{sock.ev.off('connection.update',on);reject(new Error('Socket timeout'))},timeoutMs);
   const on=u=>{if(u.connection==='open'||u.connection==='connecting'||u.qr){clearTimeout(timer);sock.ev.off('connection.update',on);resolve(true)}};
   sock.ev.on('connection.update',on);
  });
@@ -395,22 +393,21 @@ app.post('/pair',async(req,res)=>{
   if(!sock)sock=await startBot(number);
   if(sock.authState.creds.registered&&sock.user?.id)return res.json({success:'Already linked'});
   await waitForSocketReady(sock);await new Promise(r=>setTimeout(r,2000));
-  const code=await sock.requestPairingCode(number);console.log(`Pair code for ${number}: ${code}`);
-  return res.json({code});
- }catch(e){console.log('PAIR ERROR:',e.message);return res.json({error:e.message+' | Tap CLEAR & RE-PAIR'})}
+  const code=await sock.requestPairingCode(number);return res.json({code});
+ }catch(e){return res.json({error:e.message+' | CLEAR & RE-PAIR'})}
 });
-async function clearSession(number){const sock=sessions.get(number);if(sock){try{sock.ws?.close()}catch{}sessions.delete(number)}await fs.remove(path.join(SESSION_DIR,number)).catch(()=>{})}
-app.get('/clear/:number',async(req,res)=>{const n=String(req.params.number).replace(/[^0-9]/g,'');await clearSession(n);res.send('✅ Session cleared for '+n+' - Now pair again')});
-app.post('/clear',async(req,res)=>{const n=String(req.body.number||'').replace(/[^0-9]/g,'');await clearSession(n);res.json({success:'Session cleared, now pair again'})});
-app.get('/sessions',(req,res)=>res.json({count:sessions.size,sessions:[...sessions.keys()].map(n=>({number:n,ws:sessions.get(n)?.ws?.readyState,user:sessions.get(n)?.user?.id||null,lid:sessions.get(n)?.user?.lid||null,registered:sessions.get(n)?.authState?.creds?.registered||false}))}));
+async function clearSession(number){global.pendingPair.delete(number);global.sleepingBots.delete(number);const sock=sessions.get(number);if(sock){try{sock.ws?.close()}catch{}sessions.delete(number)}await fs.remove(path.join(SESSION_DIR,number)).catch(()=>{})}
+app.get('/clear/:number',async(req,res)=>{const n=String(req.params.number).replace(/[^0-9]/g,'');await clearSession(n);res.send('✅ Cleared '+n)});
+app.post('/clear',async(req,res)=>{const n=String(req.body.number||'').replace(/[^0-9]/g,'');await clearSession(n);res.json({success:'Cleared'})});
+app.get('/sessions',(req,res)=>res.json({count:sessions.size,sessions:[...sessions.keys()]}));
 app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
-app.listen(PORT,()=>console.log(`Da-licco MD | G4S running on ${PORT}`));
+app.listen(PORT,()=>console.log(`Da-licco MD running on ${PORT}`));
 async function autoStartAll(){
  await fs.ensureDir(SESSION_DIR);
  const folders=fs.readdirSync(SESSION_DIR).filter(f=>{try{return fs.statSync(path.join(SESSION_DIR,f)).isDirectory()&&fs.existsSync(path.join(SESSION_DIR,f,'creds.json'))}catch{return false}});
- console.log(`🔄 Auto-starting ${folders.length} session(s):`,folders);
- for(const num of folders){try{await startBot(num);await new Promise(r=>setTimeout(r,1000))}catch(e){console.log('❌ Failed',num,e.message)}}
+ console.log(`🔄 Auto-starting ${folders.length}:`,folders);
+ for(const num of folders){try{await startBot(num);await new Promise(r=>setTimeout(r,1000))}catch(e){console.log(e.message)}}
 }
 autoStartAll();
 process.on('unhandledRejection',e=>console.log('Unhandled:',e?.message||e));
-process.on('uncaughtException',e=>console.log('Uncaught:',e.message));
+process.on('uncaughtException',e=>console.log('Uncaught:',e.message)); 

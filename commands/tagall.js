@@ -22,12 +22,37 @@ module.exports = {
     try {
       const meta = await sock.groupMetadata(from);
       const participants = meta.participants || [];
-      const admins = participants.filter(p => p.admin);
-      const mentions = participants.map(p => p.id);
+      const admins = participants.filter((p) => p.admin);
+      const mentions = participants.map((p) => p.id);
 
-      const list = participants.map((p, i) => {
+      // Random hearts, no repeat.
+      // Round 1: single hearts. Round 2: double heart combos, all unique.
+      const HEARTS = ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '🩷', '🩵', '🩶', '💖', '💗', '💓', '💞', '💕', '💘', '💝', '💟', '❣️', '💔', '❤️‍🔥', '❤️‍🩹', '🫀', '♥️', '♡', '💌', '🫶'];
+      const shuffle = (a) => a.sort(() => Math.random() - 0.5);
+      let heartPool = shuffle([...HEARTS]);
+      let round = 1;
+
+      const nextHeart = () => {
+        if (!heartPool.length) {
+          round++;
+          if (round === 2) {
+            heartPool = [];
+            for (const a of HEARTS) {
+              for (const b of HEARTS) {
+                if (a !== b) heartPool.push(a + b);
+              }
+            }
+            shuffle(heartPool);
+          } else {
+            heartPool = shuffle([...HEARTS]);
+          }
+        }
+        return heartPool.pop();
+      };
+
+      const list = participants.map((p) => {
         const num = String(p.phoneNumber || p.id).split('@')[0];
-        return `${i + 1}. @${num}${p.admin ? ' 👑' : ''}`;
+        return `${nextHeart()} @${num}${p.admin ? ' 👑' : ''}`;
       }).join('\n');
 
       const caption =
@@ -38,7 +63,7 @@ module.exports = {
         `👑 *Admins:* ${admins.length}\n\n` +
         `> _Powered by Da Licco x G4S_`;
 
-      // Group icon, fallback to text if group has no icon / privacy blocks it
+      // Group icon, fallback to text if group has no icon
       let icon = null;
       try { icon = await sock.profilePictureUrl(from, 'image'); } catch {}
 

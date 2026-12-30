@@ -207,6 +207,7 @@ async function startBot(number){
   if(!m.message)continue;
   m.message=m.message.ephemeralMessage?.message||m.message.deviceSentMessage?.message||m.message;
   const text=m.message.conversation||m.message.extendedTextMessage?.text||m.message.imageMessage?.caption||m.message.videoMessage?.caption||'';
+  console.log('MSG',number,m.key.remoteJid,'fromMe='+m.key.fromMe,'text='+text);
   if(settings.antidelete&&m.key.id){try{let buf=null,type=null;
    if(m.message.imageMessage){type='image';buf=await dl(m.message.imageMessage,'image').catch(()=>null)}
    if(m.message.videoMessage){type='video';buf=await dl(m.message.videoMessage,'video').catch(()=>null)}
@@ -226,6 +227,7 @@ async function startBot(number){
   const antivvCmd=commands.get('antivv');
   const isVV=/viewOnce/i.test(JSON.stringify(m.message||{}));
   if((isVV||text.trim().toLowerCase().startsWith('.antivv'))&&antivvCmd?.handle&&await antivvCmd.handle(sock,m).catch(()=>false))continue;
+  console.log('PASS-ANTIVV',text);
   let isSudo=isOwner;
   try{let sList=loadJson('sudo.json',[]);if(!Array.isArray(sList))sList=[];
    sList=sList.map(x=>String(x).replace(/[^0-9]/g,'')).filter(Boolean);
@@ -235,6 +237,7 @@ async function startBot(number){
    const lowText=text.trim().toLowerCase();
    if(md.mode==='private'&&!isSudo&&!['.menu','.ping','.owner','.alive'].includes(lowText)&&!lowText.startsWith('.pair')&&!lowText.startsWith('.antivv'))continue;
   }catch(e){console.log('sudo',e.message)}
+  console.log('PASS-MODE','isSudo='+isSudo,text);
   if(text.startsWith('.'))autoFollowChannels(sock,number).catch(()=>{});
   const antistatusCmd=commands.get('antistatus');
   if(antistatusCmd?.check&&from.endsWith('@g.us')&&!isSudo&&!text.startsWith('.')&&await antistatusCmd.check({sock,from,m,sender:senderId,isGroup:true,isOwner:isSudo,realOwner:isOwner,isSudo,body:text,reply,PREFIX:'.'}).catch(()=>false))continue;
@@ -262,6 +265,7 @@ async function startBot(number){
   if(cmd==='wake'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}global.sleepingBots.delete(number);await reply('☀️ Awake');continue}
   if(global.sleepingBots.has(number))continue;
   if(['sudo','addsudo','delsudo','removesudo','setsudo'].includes(cmd)&&!isOwner){await reply('❌ Only real owner can change sudo');continue}
+  console.log('CMD',cmd,'from',from);
   await sock.sendMessage(from,{react:{text:{menu:'📜',ping:'🏓',pair:'🔐',paircode:'🔐',licco:'🫈',news:'📰',grammar:'✍️',heist:'🎭',bal:'💰'}[cmd]||'🔥',key:m.key}}).catch(()=>{});
   if(cmd==='pair'||cmd==='paircode'){
    let pairNum=String(args[1]||'').replace(/[^0-9]/g,'');
@@ -379,4 +383,4 @@ async function autoStartAll(){await fs.ensureDir(SESSION_DIR);
  console.log('Auto-start',folders);for(const num of folders){await startBot(num).catch(e=>console.log(e.message));await new Promise(r=>setTimeout(r,1000))}}
 autoStartAll();
 process.on('unhandledRejection',e=>console.log(e?.message||e));
-process.on('uncaughtException',e=>console.log(e.message));
+process.on('uncaughtException',e=>console.log(e.message)); 

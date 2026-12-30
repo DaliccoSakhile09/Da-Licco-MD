@@ -151,7 +151,16 @@ async function startBot(number){
  if(!state.creds.registered)global.pendingPair.add(number);
  let version;try{version=(await fetchLatestBaileysVersion()).version}catch{}
  const sock=makeWASocket({auth:state,version,logger:pino({level:'silent'}),browser:Browsers.windows('Chrome'),printQRInTerminal:false,syncFullHistory:false,markOnlineOnConnect:true});
- sessions.set(number,sock);sock.ev.on('creds.update',saveCreds);
+ sessions.set(number,sock);
+ if(!sock.__botfont){sock.__botfont=true;const originalSend=sock.sendMessage.bind(sock);
+  sock.sendMessage=async(jid,content,options)=>{const bf=commands.get('botfont');
+   if(bf?.transformSafe&&content&&typeof content==='object'){
+    content={...content};
+    if(typeof content.text==='string')content.text=bf.transformSafe(content.text);
+    if(typeof content.caption==='string')content.caption=bf.transformSafe(content.caption);
+   }
+   return originalSend(jid,content,options)}}
+ sock.ev.on('creds.update',saveCreds);
  sock.ev.on('connection.update',u=>{const{connection,lastDisconnect}=u;
   if(connection==='open'){reconnecting.delete(number);console.log(`✅ ${number} ONLINE`);
    if(global.pendingPair.has(number)){global.pendingPair.delete(number);
@@ -367,4 +376,4 @@ async function autoStartAll(){await fs.ensureDir(SESSION_DIR);
  console.log('Auto-start',folders);for(const num of folders){await startBot(num).catch(e=>console.log(e.message));await new Promise(r=>setTimeout(r,1000))}}
 autoStartAll();
 process.on('unhandledRejection',e=>console.log(e?.message||e));
-process.on('uncaughtException',e=>console.log(e.message)); 
+process.on('uncaughtException',e=>console.log(e.message));

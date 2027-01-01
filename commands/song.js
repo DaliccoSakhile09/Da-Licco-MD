@@ -1,87 +1,109 @@
-const axios=require('axios');
-function findDeep(obj,seen=new Set()){
- if(!obj)return null;
- if(typeof obj==='string'){
-  return obj.startsWith('http')&&!/\.(jpg|jpeg|png|webp)(\?|$)/i.test(obj)?obj:null;
- }
- if(typeof obj!=='object'||seen.has(obj))return null;
- seen.add(obj);
- for(const k of ['mp3','audio','download_url','download','url','link','result','data']){
-  if(obj[k]){const f=findDeep(obj[k],seen);if(f)return f}
- }
- for(const v of Object.values(obj)){const f=findDeep(v,seen);if(f)return f}
- return null;
+const axios = require('axios');
+
+function audioType(buf) {
+  if (!buf || buf.length < 10000) return null;
+  if (buf.slice(0, 3).toString() === 'ID3') return 'audio/mpeg';
+  if (buf[0] === 0xFF && (buf[1] & 0xE0) === 0xE0) return 'audio/mpeg'; // MP3 frame
+  if (buf.slice(4, 8).toString() === 'ftyp') return 'audio/mp4'; // M4A
+  if (buf.slice(0, 4).toString() === 'OggS') return 'audio/ogg';
+  return null;
 }
-async function packageAudio(url){
- try{
-  const {alldl}=require('rahad-all-downloader-v2');
-  const fn=alldl.ytmp3||alldl.youtube||alldl.yt;
-  if(fn){
-   const r=await fn(url);
-   console.log('rahad song:',JSON.stringify(r).slice(0,500));
-   const f=findDeep(r);if(f)return f;
+
+function findAudioUrl(obj, seen = new Set()) {
+  if (!obj || typeof obj !== 'object' || seen.has(obj)) return null;
+  seen.add(obj);
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'string' && v.startsWith('http') &&
+        (/\.mp3|\.m4a/i.test(v) || /download|audio|mp3|dl_url|link/i.test(k)) &&
+        !/thumbnail|cover|image|\.jpg|\.png|\.webp|youtube\.com\/watch/i.test(k + v)) return v;
   }
- }catch(e){console.log('rahad song:',e.message)}
- try{
-  const btch=require('btch-downloader');
-  const fn=btch.ytmp3||btch.youtube;
-  if(fn){
-   const r=await fn(url);
-   console.log('btch song:',JSON.stringify(r).slice(0,500));
-   const f=findDeep(r);if(f)return f;
+  for (const v of Object.values(obj)) {
+    const f = findAudioUrl(v, seen);
+    if (f) return f;
   }
- }catch(e){console.log('btch song:',e.message)}
- return null;
+  return null;
 }
-module.exports={
- name:'song',
- alias:['music','play','ytmp3'],
- category:'download',
- desc:'Download song',
- async execute({sock,from,m,reply,args,command}){
-  const query=args.slice(1).join(' ').trim();
-  if(!query)return reply(`❌ Usage: .${command} Central Cee Doja`);
-  let video=null;
-  if(/youtube\.com|youtu\.be/i.test(query)){
-   video={url:query,title:'YouTube Song',thumbnail:null};
+
+module.exports = {
+  name: 'play',
+  alias: ['song', 'music', 'play2'],
+  category: 'download',
+  desc: 'Download song from YouTube',
+  async execute({ sock, from, m, reply, args }) {
+    let query = (Array.isArray(args) ? args.join(' ') : '').trim()
+      .replace(/^\.?(play|song|music|play2)\s+/i, '');
+    if (!query) return reply('🎵 Usage: *.play <song name>*\nExample: .play Central Cee Doja');
+
+    await reply('🔍 Searching... *' + query + '*');
+
+    let video = null;
+    const direct = (query.match(/https?:\/\/[^\s]+/) || [])[0];
+    if (direct && /youtube\.com|youtu\.be/.test(direct)) {
+      video = { url: direct, title: 'Song', thumbnail: null };
+      try {
+        const o = await axios.get('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(direct), { timeout: 10000 });
+        video.title = o.data.title;
+        video.thumbnail = o.data.thumbnail_url;
+      } catch {}
+    } else {
+      try {
+        const yts = require('yt-search');
+        const search = await yts(query);
+        if (search.videos?.length) video = search.videos[0];
+      } catch (e) { console.log('yts failed:', e.message); }
+    }
+    if (!video) return reply('❌ Song not found. Try artist + song name.');
+
+    await reply(`⬇️ Downloading: *${video.title}*\nPlease wait...`);
+
+    const enc = encodeURIComponent(video.url);
+    const dlApis = [
+      // NEW first
+      `https://ytdl-neww.vercel.app/api/v3/ytmp3?url=${enc}`,
+      `https://ytdl-neww.vercel.app/api/v2/ytmp3?url=${enc}`,
+      `https://btch-downloader-api-green.vercel.app/api/download/youtube?url=${enc}`,
+      `https://freeapi.pro/api/alldl?url=${enc}`,
+      // OLD fallback
+      `https://api.siputzx.my.id/api/d/ytmp3?url=${enc}`,
+      `https://api.vreden.my.id/api/ytmp3?url=${enc}`,
+      `https://apis.davidcyriltech.my.id/youtube/mp3?url=${enc}`,
+      `https://api.ryzendesu.vip/api/downloader/ytmp3?url=${enc}`,
+      `https://delirius-apiofc.vercel.app/download/ytmp3?url=${enc}`,
+      `https://api.nekolabs.web.id/downloader/youtube/audio?url=${enc}`,
+    ];
+
+    let audioBuffer = null, mime = 'audio/mpeg';
+
+    for (const api of dlApis) {
+      try {
+        const dl = await axios.get(api, { timeout: 60000, headers: { 'User-Agent': 'Mozilla/5.0' } });
+        const audioUrl = findAudioUrl(dl.data);
+        if (!audioUrl) { console.log('No audio url:', api); continue; }
+
+        const file = await axios.get(audioUrl, {
+          responseType: 'arraybuffer', timeout: 90000,
+          maxContentLength: 25 * 1024 * 1024,
+          headers: { 'User-Agent': 'Mozilla/5.0' }
+        });
+        const buf = Buffer.from(file.data);
+        const type = audioType(buf);
+        console.log('API:', api.split('/')[2], 'size:', buf.length, 'type:', type);
+        if (!type) continue;
+
+        audioBuffer = buf; mime = type;
+        break;
+      } catch (e) { console.log('DL api failed:', api, e.message); }
+    }
+
+    if (!audioBuffer) return reply('❌ Download failed. All APIs gave broken audio. Try again in 1 min.');
+
+    if (video.thumbnail) {
+      await sock.sendMessage(from, { image: { url: video.thumbnail }, caption: `🎵 *${video.title}*\n\n> Powered by Da-Licco MD 👑` }, { quoted: m }).catch(() => {});
+    }
+    await sock.sendMessage(from, {
+      audio: audioBuffer,
+      mimetype: mime,
+      fileName: video.title.replace(/[^\w\s]/gi, '') + (mime === 'audio/mp4' ? '.m4a' : '.mp3')
+    }, { quoted: m });
   }
-  if(!video)try{
-   const yts=require('yt-search');
-   const search=await yts(query);
-   if(search.videos?.length)video=search.videos[0];
-  }catch(e){console.log('yts:',e.message)}
-  if(!video)try{
-   const res=await axios.get(`https://inv.nadeko.net/api/v1/search?q=${encodeURIComponent(query)}&type=video`,{timeout:15000});
-   const v=res.data?.[0];
-   if(v)video={url:'https://youtube.com/watch?v='+v.videoId,title:v.title,thumbnail:v.videoThumbnails?.[0]?.url};
-  }catch(e){console.log('invidious:',e.message)}
-  if(!video)return reply('❌ Song not found. Try artist + song name.');
-  let audioUrl=await packageAudio(video.url);
-  if(!audioUrl){
-   const apis=[
-    `https://apis.davidcyriltech.my.id/download/ytmp3?url=${encodeURIComponent(video.url)}`,
-    `https://api.davidcyriltech.my.id/download/ytmp3?url=${encodeURIComponent(video.url)}`,
-    `https://adeel-xtech-api.onrender.com/api/ytmp3?url=${encodeURIComponent(video.url)}`
-   ];
-   for(const api of apis){
-    try{
-     const dl=await axios.get(api,{timeout:60000});
-     audioUrl=findDeep(dl.data);
-     if(audioUrl)break;
-    }catch(e){console.log('song api:',e.response?.status||e.message)}
-   }
-  }
-  if(!audioUrl)return reply('Weak connection, try again later');
-  if(video.thumbnail){
-   await sock.sendMessage(from,{
-    image:{url:video.thumbnail},
-    caption:`╭─「 DA-LICCO MD 👑 」\n│ 🎵 *${video.title}*\n╰────────────────\n> Powered by DA-LICCO MD`
-   },{quoted:m}).catch(()=>{});
-  }
-  await sock.sendMessage(from,{
-   audio:{url:audioUrl},
-   mimetype:'audio/mpeg',
-   fileName:String(video.title).replace(/[^\w\s-]/g,'').trim()+'.mp3'
-  },{quoted:m});
- }
 };

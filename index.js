@@ -338,8 +338,16 @@ async function startBot(number){
   if(plugin){try{await plugin.execute({sock,from,m,reply,args,arg,command:cmd,body:text,OWNER,isOwner:isSudo,realOwner:isOwner,isSudo,senderId,senderNum,downloadContentFromMessage,commands,MENU,settings,askAI,askSearch})}catch(e){await reply('Weak connection, try again later')}continue}
   if(cmd==='menu'){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:MENU},{quoted:m})}catch{await reply(MENU)}continue}
   if(cmd==='ping'){const s=Date.now(),sent=await sock.sendMessage(from,{text:'*Testing...* 💨'},{quoted:m});
-   await sock.sendMessage(from,{text:`*DA-LICCO-MD ${Date.now()-s}ms 💨*`,edit:sent.key}).catch(()=>reply(`${Date.now()-s}ms`));continue}
-  if(cmd==='uptime'||cmd==='alive'){const sec=Math.floor(process.uptime());await reply(`🤖 Alive ⏱️ ${Math.floor(sec/3600)}h ${Math.floor(sec%3600/60)}m ${sec%60}s`);continue}
+   const ms=Date.now()-s;
+   await sock.sendMessage(from,{text:`╭─「 DA-LICCO MD 👑 」\n│ ⚡ Pong!\n│ 📶 Speed: ${ms} ms\n│ 🟢 Status: Online\n╰────────────────\n> Powered by Da Licco Sakhile`,edit:sent.key}).catch(()=>reply(`🏓 ${ms}ms`));continue}
+  if(cmd==='uptime'){const up=Math.floor(process.uptime());
+   const d=Math.floor(up/86400),h=Math.floor(up%86400/3600),min=Math.floor(up%3600/60);
+   const since=new Date(Date.now()-up*1000).toLocaleDateString('en-ZA',{day:'numeric',month:'short',year:'numeric',timeZone:'Africa/Johannesburg'});
+   await reply(`╭─「 DA-LICCO MD 👑 」\n│ ⏱️ Uptime: ${d}d ${h}h ${min}m\n│ 🟢 Status: Alive\n│ 📅 Since: ${since}\n╰────────────────\n> I build. I protect.`);continue}
+  if(cmd==='alive'){const s=Date.now(),sent=await sock.sendMessage(from,{text:'...'},{quoted:m});
+   const ms=Date.now()-s,up=Math.floor(process.uptime());
+   const d=Math.floor(up/86400),h=Math.floor(up%86400/3600),min=Math.floor(up%3600/60);
+   await sock.sendMessage(from,{text:`╭─「 DA-LICCO MD 👑 」\n│ 🤖 I'm Alive!\n│ ⚡ Ping: ${ms} ms\n│ ⏱️ Uptime: ${d}d ${h}h ${min}m\n│ 🆔 Tag: dalicco_sakhile1\n╰────────────────\n> Type .menu to start`,edit:sent.key}).catch(()=>{});continue}
   if(['repo','sc','script','source'].includes(cmd)){await reply('💻 https://github.com/DaliccoSakhile09/Da-Licco-MD');continue}
   if(cmd==='owner'){await reply(`👑 Da Licco Sakhile\nhttps://wa.me/${OWNER}`);continue}
   if(['botimage','botpic','botimg'].includes(cmd)){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:'🤖 *DA-LICCO MD*'},{quoted:m})}catch(e){await reply('Weak connection, try again later')}continue}
@@ -394,6 +402,7 @@ async function clearSession(n){global.pendingPair.delete(n);global.sleepingBots.
 app.get('/clear/:number',async(req,res)=>{const n=req.params.number.replace(/[^0-9]/g,'');await clearSession(n);res.send('✅ Cleared '+n)});
 app.post('/clear',async(req,res)=>{await clearSession(String(req.body.number||'').replace(/[^0-9]/g,''));res.json({success:'cleared'})});
 app.get('/sessions',(req,res)=>res.json({count:sessions.size,sessions:[...sessions.keys()]}));
+app.get('/health',(req,res)=>res.json({ok:true,uptime:process.uptime(),sessions:sessions.size}));
 app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 app.listen(PORT,()=>console.log(`Da-licco MD on ${PORT}`));
 async function autoStartAll(){

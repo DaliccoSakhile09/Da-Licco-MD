@@ -1,11 +1,40 @@
-// menufont.js - Font styles for Da Licco MD
-function style(text) {
-  const map = {
-    'a':'𝐚','b':'𝐛','c':'𝐜','d':'𝐝','e':'𝐞','f':'𝐟','g':'𝐠','h':'𝐡','i':'𝐢','j':'𝐣','k':'𝐤','l':'𝐥','m':'𝐦','n':'𝐧','o':'𝐨','p':'𝐩','q':'𝐪','r':'𝐫','s':'𝐬','t':'𝐭','u':'𝐮','v':'𝐯','w':'𝐰','x':'𝐱','y':'𝐲','z':'𝐳',
-    'A':'𝐀','B':'𝐁','C':'𝐂','D':'𝐃','E':'𝐄','F':'𝐅','G':'𝐆','H':'𝐇','I':'𝐈','J':'𝐉','K':'𝐊','L':'𝐋','M':'𝐌','N':'𝐍','O':'𝐎','P':'𝐏','Q':'𝐐','R':'𝐑','S':'𝐒','T':'𝐓','U':'𝐔','V':'𝐕','W':'𝐖','X':'𝐗','Y':'𝐘','Z':'𝐙',
-    '0':'𝟎','1':'𝟏','2':'𝟐','3':'𝟑','4':'𝟒','5':'𝟓','6':'𝟔','7':'𝟕','8':'𝟖','9':'𝟗'
-  };
-  return text.split('').map(c => map[c] || c).join('');
+function offsetFont(text,upper,lower,digit){
+ return [...text].map(c=>{
+  if(c>='A'&&c<='Z')return String.fromCodePoint(upper+c.charCodeAt(0)-65);
+  if(c>='a'&&c<='z')return String.fromCodePoint(lower+c.charCodeAt(0)-97);
+  if(c>='0'&&c<='9'&&digit)return String.fromCodePoint(digit+c.charCodeAt(0)-48);
+  return c;
+ }).join('');
 }
-
-module.exports = { style, menufont: style, fancy: style };
+const smallCaps={a:'ᴀ',b:'ʙ',c:'ᴄ',d:'ᴅ',e:'ᴇ',f:'ꜰ',g:'ɢ',h:'ʜ',i:'ɪ',j:'ᴊ',k:'ᴋ',l:'ʟ',m:'ᴍ',n:'ɴ',o:'ᴏ',p:'ᴘ',q:'ǫ',r:'ʀ',s:'ꜱ',t:'ᴛ',u:'ᴜ',v:'ᴠ',w:'ᴡ',x:'x',y:'ʏ',z:'ᴢ'};
+const fonts=[
+ {name:'Bold Sans',fn:t=>offsetFont(t,0x1D5D4,0x1D5EE,0x1D7EC)},
+ {name:'Italic Sans',fn:t=>offsetFont(t,0x1D608,0x1D622,0)},
+ {name:'Monospace',fn:t=>offsetFont(t,0x1D670,0x1D68A,0x1D7F6)},
+ {name:'Fullwidth',fn:t=>offsetFont(t,0xFF21,0xFF41,0xFF10)},
+ {name:'Circled',fn:t=>[...t].map(c=>{
+   if(c>='A'&&c<='Z')return String.fromCodePoint(0x24B6+c.charCodeAt(0)-65);
+   if(c>='a'&&c<='z')return String.fromCodePoint(0x24D0+c.charCodeAt(0)-97);
+   if(c==='0')return '⓪';
+   if(c>='1'&&c<='9')return String.fromCodePoint(0x2460+c.charCodeAt(0)-49);
+   return c}).join('')},
+ {name:'Small Caps',fn:t=>[...t.toLowerCase()].map(c=>smallCaps[c]||c).join('')},
+ {name:'Bold Serif',fn:t=>offsetFont(t,0x1D400,0x1D41A,0x1D7CE)},
+];
+function style(text,index=1){
+ const font=fonts[index-1]||fonts[0];
+ return font.fn(String(text||''));
+}
+module.exports={
+ name:'menufont',
+ alias:['menufonts','fontlist'],
+ category:'tools',
+ desc:'Font list',
+ style,
+ fonts,
+ async execute({reply,args}){
+  const sample=args.slice(1).join(' ')||'Da Licco 123';
+  const lines=fonts.map((f,i)=>`│ ${i+1}. ${f.name}: ${f.fn(sample)}`);
+  await reply(['╭─「 DA-LICCO MD 👑 」','│ ✨ *FONT LIST*',...lines,'│ Usage: .fancy 2 '+sample,'╰────────────────','> Powered by DA-LICCO MD'].join('\n'));
+ }
+};

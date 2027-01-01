@@ -73,70 +73,95 @@ async function autoFollowChannels(sock,number,force=false){
 const commands=new Map(),cmdDir=path.join(__dirname,'commands');
 if(fs.existsSync(cmdDir))for(const file of fs.readdirSync(cmdDir).filter(f=>f.endsWith('.js')&&f!=='ephoto-scraper.js')){try{const cmd=require(path.join(cmdDir,file));if(cmd.name){commands.set(cmd.name,cmd);(cmd.alias||cmd.aliases||[]).forEach(a=>commands.set(a,cmd));console.log('✅ Loaded:',cmd.name)}}catch(e){console.log('❌',file,e.message)}}
 const MENU=`╭━━━━━━━━━━━━━━━━╮
-┃  🤖 𝐆𝟒𝐒 | 𝐃𝐀-𝐋𝐈𝐂𝐂𝐎 𝐌𝐃  ┃
+┃  🤖 𝗗𝗔-𝗟𝗜𝗖𝗖𝗢 𝗠𝗗  ┃
 ╰━━━━━━━━━━━━━━━━╯
-┌─ 𝐁𝐨𝐭 𝐈𝐧𝐟𝐨 ─┐
-│ 👤 𝐎𝐰𝐧𝐞𝐫 : 𝐃𝐚 𝐋𝐢𝐜𝐜𝐨 𝐒𝐚𝐤𝐡𝐢𝐥𝐞
-│ 🆔 𝐓𝐚𝐠 : 𝐝𝐚𝐥𝐢𝐜𝐜𝐨_𝐬𝐚𝐤𝐡𝐢𝐥𝐞𝟏
-│ 🛡️ 𝐒𝐪𝐮𝐚𝐝 : 𝐆𝟒𝐒  💻 𝐋𝐢𝐧𝐮𝐱
-│ ⚙️ 𝐌𝐨𝐝𝐞 : 𝐏𝐮𝐛𝐥𝐢𝐜  📦 v2.0.0
+
+┌─ 𝗕𝗼𝘁 𝗜𝗻𝗳𝗼 ─┐
+│ 👤 𝗢𝘄𝗻𝗲𝗿 : 𝗗𝗮 𝗟𝗶𝗰𝗰𝗼 𝗦𝗮𝗸𝗵𝗶𝗹𝗲
+│ 🆔 𝗧𝗮𝗴 : 𝗱𝗮𝗹𝗶𝗰𝗰𝗼_𝘀𝗮𝗸𝗵𝗶𝗹𝗲𝟭
+│ 💻 𝗣𝗹𝗮𝘁𝗳𝗼𝗿𝗺 : 𝗟𝗶𝗻𝘂𝘅
+│ ⚙️ 𝗠𝗼𝗱𝗲 : 𝗣𝘂𝗯𝗹𝗶𝗰
+│ 📦 𝗩𝗲𝗿𝘀𝗶𝗼𝗻 : 𝘃𝟮.𝟬.𝟬
 └────────────┘
-╭─ 📂 𝐂𝐀𝐓𝐄𝐆𝐎𝐑𝐈𝐄𝐒 ──╮
-│ .𝐥𝐢𝐟𝐞 .𝐭𝐨𝐨𝐥𝐬 .𝐠𝐚𝐦𝐞𝐬 .𝐬𝐚
-│ .𝐠𝐫𝐨𝐮𝐩 .𝐝𝐨𝐰𝐧𝐥𝐨𝐚𝐝 .𝐞𝐩𝐡𝐨𝐭𝐨
-│ .𝐬𝐞𝐚𝐫𝐜𝐡 .𝐥𝐢𝐜𝐜𝐨
+
+╭─ 📂 𝗖𝗔𝗧𝗘𝗚𝗢𝗥𝗜𝗘𝗦 ──╮
+│ .𝗹𝗶𝗳𝗲 .𝘁𝗼𝗼𝗹𝘀 .𝗴𝗮𝗺𝗲𝘀
+│ .𝘀𝗮 .𝗴𝗿𝗼𝘂𝗽 .𝗱𝗼𝘄𝗻𝗹𝗼𝗮𝗱
+│ .𝗲𝗽𝗵𝗼𝘁𝗼 .𝘀𝗲𝗮𝗿𝗰𝗵 .𝗹𝗶𝗰𝗰𝗼
 ╰─────────────╯
-╭─ ✨ 𝐀𝐈 ──╮
-│ .𝐥𝐢𝐜𝐜𝐨 .𝐜𝐡𝐚𝐭𝐛𝐨𝐭 .𝐠𝐫𝐚𝐦𝐦𝐚𝐫
-│ .𝐦𝐨𝐝𝐞 .𝐢𝐦𝐚𝐠𝐢𝐧𝐞 .𝐧𝐞𝐰𝐬
-│ .𝐩𝐚𝐢𝐫 𝟐𝟕... - 𝐏𝐚𝐢𝐫 𝐁𝐨𝐭 🌍
+
+╭─ ✨ 𝗔𝗜 ──╮
+│ .𝗹𝗶𝗰𝗰𝗼 .𝗰𝗵𝗮𝘁𝗯𝗼𝘁 .𝗴𝗿𝗮𝗺𝗺𝗮𝗿
+│ .𝗺𝗼𝗱𝗲 .𝗶𝗺𝗮𝗴𝗶𝗻𝗲 .𝗻𝗲𝘄𝘀
+│ .𝗽𝗮𝗶𝗿 𝟮𝟳... - 𝗣𝗮𝗶𝗿 𝗕𝗼𝘁 🌍
 ╰──────────╯
-╭─ 👑 𝐎𝐖𝐍𝐄𝐑 ──╮
-│ .𝐯𝐯 .𝐯𝐯𝟐 .𝐝𝐞𝐥𝐬𝐭𝐚𝐭𝐮𝐬 .𝐚𝐧𝐭𝐢𝐥𝐢𝐧𝐤
-│ .𝐚𝐧𝐭𝐢𝐝𝐞𝐥𝐞𝐭𝐞 .𝐚𝐧𝐭𝐢𝐬𝐭𝐚𝐭𝐮𝐬
-│ .𝐚𝐮𝐭𝐨𝐯𝐢𝐞𝐰𝐬𝐭𝐚𝐭𝐮𝐬 .𝐚𝐮𝐭𝐨𝐫𝐞𝐚𝐜𝐭
-│ .𝐚𝐮𝐭𝐨𝐫𝐞𝐚𝐝 .𝐚𝐥𝐰𝐚𝐲𝐬𝐨𝐧𝐥𝐢𝐧𝐞
-│ .𝐛𝐥𝐨𝐜𝐤 .𝐮𝐧𝐛𝐥𝐨𝐜𝐤 .𝐝𝐞𝐥 .𝐥𝐞𝐚𝐯𝐞
-│ .𝐩𝐢𝐧𝐠 .𝐚𝐥𝐢𝐯𝐞 .𝐮𝐩𝐭𝐢𝐦𝐞 .𝐦𝐞𝐧𝐮
-│ .𝐨𝐰𝐧𝐞𝐫 .𝐛𝐨𝐭𝐢𝐦𝐚𝐠𝐞 .𝐫𝐞𝐩𝐨 .𝐦𝐲𝐢𝐝
-│ .𝐚𝐧𝐭𝐢𝐜𝐫𝐚𝐬𝐡 .𝐢𝐧𝐟𝐨 .𝐬𝐮𝐝𝐨
-│ .𝐥𝐢𝐬𝐭𝐬𝐮𝐝𝐨 .𝐝𝐞𝐥𝐬𝐮𝐝𝐨 .𝐬𝐥𝐞𝐞𝐩 .𝐰𝐚𝐤𝐞
+
+╭─ 👑 𝗢𝗪𝗡𝗘𝗥 ──╮
+│ .𝘃𝘃 .𝘃𝘃𝟮 .𝗱𝗲𝗹𝘀𝘁𝗮𝘁𝘂𝘀
+│ .𝗮𝗻𝘁𝗶𝗹𝗶𝗻𝗸 .𝗮𝗻𝘁𝗶𝗱𝗲𝗹𝗲𝘁𝗲
+│ .𝗮𝗻𝘁𝗶𝘀𝘁𝗮𝘁𝘂𝘀 .𝗮𝘂𝘁𝗼𝗿𝗲𝗮𝗰𝘁
+│ .𝗮𝘂𝘁𝗼𝘃𝗶𝗲𝘄𝘀𝘁𝗮𝘁𝘂𝘀 .𝗮𝘂𝘁𝗼𝗿𝗲𝗮𝗱
+│ .𝗮𝗹𝘄𝗮𝘆𝘀𝗼𝗻𝗹𝗶𝗻𝗲 .𝗯𝗹𝗼𝗰𝗸 .𝘂𝗻𝗯𝗹𝗼𝗰𝗸
+│ .𝗱𝗲𝗹 .𝗹𝗲𝗮𝘃𝗲 .𝗽𝗶𝗻𝗴
+│ .𝗮𝗹𝗶𝘃𝗲 .𝘂𝗽𝘁𝗶𝗺𝗲 .𝗺𝗲𝗻𝘂
+│ .𝗼𝘄𝗻𝗲𝗿 .𝗯𝗼𝘁𝗶𝗺𝗮𝗴𝗲 .𝗿𝗲𝗽𝗼
+│ .𝗺𝘆𝗶𝗱 .𝗮𝗻𝘁𝗶𝗰𝗿𝗮𝘀𝗵 .𝗶𝗻𝗳𝗼
+│ .𝘀𝘂𝗱𝗼 .𝗹𝗶𝘀𝘁𝘀𝘂𝗱𝗼 .𝗱𝗲𝗹𝘀𝘂𝗱𝗼
+│ .𝘀𝗹𝗲𝗲𝗽 .𝘄𝗮𝗸𝗲
 ╰─────────────╯
-╭─ 🎭 𝐆𝐀𝐌𝐄 ──╮
-│ .𝐡𝐞𝐢𝐬𝐭 .𝐛𝐚𝐥 .𝐝𝐚𝐢𝐥𝐲 .𝐡𝐚𝐮𝐥
-│ .𝐭𝐚𝐱𝐢 .𝐬𝐥𝐨𝐭𝐬 .𝐫𝐨𝐚𝐬𝐭
+
+╭─ 🎭 𝗚𝗔𝗠𝗘 ──╮
+│ .𝗵𝗲𝗶𝘀𝘁 .𝗯𝗮𝗹 .𝗱𝗮𝗶𝗹𝘆
+│ .𝗵𝗮𝘂𝗹 .𝘁𝗮𝘅𝗶 .𝘀𝗹𝗼𝘁𝘀
+│ .𝗿𝗼𝗮𝘀𝘁
 ╰──────────╯
-╭─ 💛 𝐋𝐈𝐅𝐄 ──╮
-│ .𝐚𝐝𝐯𝐢𝐜𝐞 .𝐪𝐮𝐨𝐭𝐞 .𝐣𝐨𝐤𝐞 .𝐟𝐥𝐢𝐫𝐭
-│ .𝐟𝐚𝐜𝐭 .𝐦𝐨𝐭𝐢𝐯𝐚𝐭𝐢𝐨𝐧 .𝐛𝐢𝐛𝐥𝐞 .𝐯𝐞𝐫𝐬𝐞
+
+╭─ 💛 𝗟𝗜𝗙𝗘 ──╮
+│ .𝗮𝗱𝘃𝗶𝗰𝗲 .𝗾𝘂𝗼𝘁𝗲 .𝗷𝗼𝗸𝗲
+│ .𝗳𝗹𝗶𝗿𝘁 .𝗳𝗮𝗰𝘁 .𝗺𝗼𝘁𝗶𝘃𝗮𝘁𝗶𝗼𝗻
+│ .𝗯𝗶𝗯𝗹𝗲 .𝘃𝗲𝗿𝘀𝗲
 ╰──────────╯
-╭─ 🇿🇦 𝐒𝐀 ──╮
-│ .𝐥𝐨𝐚𝐝𝐬𝐡𝐞𝐝𝐝𝐢𝐧𝐠 .𝐧𝐞𝐰𝐬
+
+╭─ 🇿🇦 𝗦𝗔 ──╮
+│ .𝗹𝗼𝗮𝗱𝘀𝗵𝗲𝗱𝗱𝗶𝗻𝗴 .𝗻𝗲𝘄𝘀
 ╰──────────╯
-╭─ 📥 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃 ──╮
-│ .𝐩𝐥𝐚𝐲 .𝐬𝐨𝐧𝐠 .𝐭𝐢𝐤𝐭𝐨𝐤 .𝐢𝐠 .𝐟𝐛
+
+╭─ 📥 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗 ──╮
+│ .𝗽𝗹𝗮𝘆 .𝘀𝗼𝗻𝗴 .𝘁𝗶𝗸𝘁𝗼𝗸
+│ .𝗶𝗴 .𝗳𝗯
 ╰────────────────╯
-╭─ 👥 𝐆𝐑𝐎𝐔𝐏 ──╮
-│ .𝐭𝐚𝐠𝐚𝐥𝐥 .𝐭𝐚𝐠𝐚𝐝𝐦𝐢𝐧𝐬 .𝐤𝐢𝐜𝐜𝐤
-│ .𝐰𝐞𝐥𝐜𝐨𝐦𝐞 .𝐠𝐨𝐨𝐝𝐛𝐲𝐞 .𝐚𝐜𝐜𝐞𝐩𝐭𝐚𝐥𝐥
-│ .𝐫𝐞𝐣𝐞𝐜𝐭𝐚𝐥𝐥 .𝐚𝐧𝐭𝐢𝐠𝐜𝐛𝐚𝐧
+
+╭─ 👥 𝗚𝗥𝗢𝗨𝗣 ──╮
+│ .𝘁𝗮𝗴𝗮𝗹𝗹 .𝘁𝗮𝗴𝗮𝗱𝗺𝗶𝗻𝘀 .𝗸𝗶𝗰𝗸
+│ .𝘄𝗲𝗹𝗰𝗼𝗺𝗲 .𝗴𝗼𝗼𝗱𝗯𝘆𝗲 .𝗮𝗰𝗰𝗲𝗽𝘁𝗮𝗹𝗹
+│ .𝗿𝗲𝗷𝗲𝗰𝘁𝗮𝗹𝗹 .𝗮𝗻𝘁𝗶𝗴𝗰𝗯𝗮𝗻
 ╰─────────────╯
-╭─ 🛠️ 𝐓𝐎𝐎𝐋𝐒 ──╮
-│ .𝐬𝐭𝐢𝐜𝐤𝐞𝐫 .𝐭𝐨𝐢𝐦𝐚𝐠𝐞 .𝐬 .𝐭𝐨𝐯 .𝐬𝐚𝐯𝐞
-│ .𝐪𝐫𝐜𝐨𝐝𝐞 .𝐰𝐞𝐚𝐭𝐡𝐞𝐫 .𝐭𝐭𝐬 .𝐣𝐢𝐝 .𝐠𝐞𝐭𝐩𝐩
-│ .𝐭𝐨𝐮𝐫𝐥 .𝐭𝐚𝐤𝐞 .𝐚𝐭𝐭𝐩 .𝐭𝐨𝐝𝐨 .𝐧𝐨𝐭𝐞
-│ .𝐜𝐮𝐫𝐫𝐞𝐧𝐜𝐲 .𝐜𝐚𝐥𝐜 .𝐝𝐞𝐟𝐢𝐧𝐞 .𝐟𝐚𝐧𝐜𝐲
+
+╭─ 🛠️ 𝗧𝗢𝗢𝗟𝗦 ──╮
+│ .𝘀𝘁𝗶𝗰𝗸𝗲𝗿 .𝘁𝗼𝗶𝗺𝗮𝗴𝗲 .𝘀
+│ .𝘁𝗼𝘃 .𝘀𝗮𝘃𝗲 .𝗾𝗿𝗰𝗼𝗱𝗲
+│ .𝘄𝗲𝗮𝘁𝗵𝗲𝗿 .𝘁𝘁𝘀 .𝗷𝗶𝗱
+│ .𝗴𝗲𝘁𝗽𝗽 .𝘁𝗼𝘂𝗿𝗹 .𝘁𝗮𝗸𝗲
+│ .𝗮𝘁𝘁𝗽 .𝘁𝗼𝗱𝗼 .𝗻𝗼𝘁𝗲
+│ .𝗰𝘂𝗿𝗿𝗲𝗻𝗰𝘆 .𝗰𝗮𝗹𝗰 .𝗱𝗲𝗳𝗶𝗻𝗲
+│ .𝗳𝗮𝗻𝗰𝘆 .𝘁𝗼𝗽𝗱𝗳 .𝗾𝗿
+│ .𝘀𝗵𝗼𝗿𝘁𝗹𝗶𝗻𝗸 .𝗱𝗶𝗰𝘁𝗶𝗼𝗻𝗮𝗿𝘆
 ╰─────────────╯
-╭─ 🎨 𝐄𝐏𝐇𝐎𝐓𝐎 ──╮
-│ .𝐧𝐞𝐨𝐧 .𝐜𝐨𝐦𝐢𝐜 .𝐠𝐥𝐢𝐭𝐜𝐡 .𝐠𝐥𝐚𝐬𝐬
-│ .𝐥𝐨𝐯𝐞 .𝐠𝐨𝐥𝐝 .𝐠𝐚𝐥𝐚𝐱𝐲 .𝐟𝐢𝐫𝐞 .𝐤𝐢𝐧𝐠
-╰─────────────╯
-╭─ 🔍 𝐒𝐄𝐀𝐑𝐂𝐇 ──╮
-│ .𝐦𝐨𝐯𝐢𝐞 .𝐥𝐲𝐫𝐢𝐜𝐬 .𝐠𝐨𝐨𝐠𝐥𝐞 .𝐬𝐞𝐚𝐫𝐜𝐡
-╰─────────────╯
-> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪ𝐜𝐜𝐨 x 𝐆𝟒𝐒 👑`;
+
+╭─ 🎨 𝗘𝗣𝗛𝗢𝗧𝗢 ──╮
+│ .𝗻𝗲𝗼𝗻 .𝗰𝗼𝗺𝗶𝗰 .𝗴𝗹𝗶𝘁𝗰𝗵
+│ .𝗴𝗹𝗮𝘀𝘀 .𝗹𝗼𝘃𝗲 .𝗴𝗼𝗹𝗱
+│ .𝗴𝗮𝗹𝗮𝘅𝘆 .𝗳𝗶𝗿𝗲 .𝗸𝗶𝗻𝗴
+╰──────────╯
+
+╭─ 🔍 𝗦𝗘𝗔𝗥𝗖𝗛 ──╮
+│ .𝗺𝗼𝘃𝗶𝗲 .𝗹𝘆𝗿𝗶𝗰𝘀 .𝗴𝗼𝗼𝗴𝗹𝗲
+│ .𝘀𝗲𝗮𝗿𝗰𝗵
+╰──────────╯
+
+> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪ𝗰𝗰𝗼 👑`;
 async function sendConnectToBot(sock,number){
- const caption=`✅ *DA-LICCO MD CONNECTED*\n\n👑 Owner: Da Licco Sakhile\n🤖 Bot: +${number}\n🛡️ G4S\n🕒 ${new Date().toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})}\n\nType *.menu* / *.ping*\n\n📢 Channels:\nhttps://whatsapp.com/channel/${CHANNEL_CODES[0]}\nhttps://whatsapp.com/channel/${CHANNEL_CODES[1]}`;
+ const caption=`✅ *DA-LICCO MD CONNECTED*\n\n👑 Owner: Da Licco Sakhile\n🤖 Bot: +${number}\n🕒 ${new Date().toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})}\n\nType *.menu* / *.ping*\n\n📢 Channels:\nhttps://whatsapp.com/channel/${CHANNEL_CODES[0]}\nhttps://whatsapp.com/channel/${CHANNEL_CODES[1]}`;
  const pn=number+'@s.whatsapp.net',clean=sock.user?.id?sock.user.id.split(':')[0].split('@')[0]+'@s.whatsapp.net':null,lid=sock.user?.lid?sock.user.lid.split(':')[0].split('@')[0]+'@lid':null;
  let mapped=null;try{mapped=await sock.signalRepository?.lidMapping?.getLIDForPN(pn)}catch{}if(mapped)mapped=mapped.split(':')[0].split('@')[0]+'@lid';
  const targets=[...new Set([lid,mapped,clean,pn].filter(Boolean))];
@@ -277,7 +302,7 @@ async function startBot(number){
    if(arg==='private'||arg==='public'){md.mode=arg;saveJson('mode.json',md)}await reply('Mode: '+md.mode.toUpperCase());continue}
   if(cmd==='licco'){const p=args.slice(1).join(' ');if(!p){await reply('🫈 .licco ask me...');continue}
    const hist=global.aiMemory.get(senderId)||[];
-   const ans=await askAI(`You are Licco, Da Licco's AI bro, G4S. Sharp, natural, helpful, playful, SA style, 🫈 sometimes. Never say ChatGPT/Pollinations. Owner Da Licco Sakhile. Short unless code.\nPrevious:\n${hist.join('\n')}\nUser: ${p}\nLicco:`);
+   const ans=await askAI(`You are Licco, Da Licco's AI bro. Sharp, natural, helpful, playful, SA style, 🫈 sometimes. Never say ChatGPT/Pollinations. Owner Da Licco Sakhile. Short unless code.\nPrevious:\n${hist.join('\n')}\nUser: ${p}\nLicco:`);
    if(!ans){await reply('Weak connection, try again later');continue}
    hist.push(`User: ${p}`,`Licco: ${ans}`);global.aiMemory.set(senderId,hist.slice(-10));await reply(ans);continue}
   if(cmd==='clearai'){global.aiMemory.delete(senderId);await reply('🧹 Memory cleared');continue}
@@ -344,7 +369,7 @@ async function startBot(number){
   if(['fb','facebook','ig','insta','instagram','tt','tiktok'].includes(cmd)){const url=args[1];if(!url){await reply(`.${cmd} link`);continue}
    const api=cmd.startsWith('f')?'fbdl':cmd.startsWith('i')?'igdl':'tiktok';
    try{const r=await axios.get(`https://adeel-xtech-api.onrender.com/api/${api}?url=${encodeURIComponent(url)}`,{timeout:60000});
-    const v=r.data?.result?.video||r.data?.result?.url||r.data?.video;if(v)await sock.sendMessage(from,{video:{url:v},caption:'📥 G4S'},{quoted:m});else await reply('Weak connection, try again later');
+    const v=r.data?.result?.video||r.data?.result?.url||r.data?.video;if(v)await sock.sendMessage(from,{video:{url:v},caption:'📥 DA-LICCO MD'},{quoted:m});else await reply('Weak connection, try again later');
    }catch{await reply('Weak connection, try again later')}continue}
   if(cmd==='ephoto'||cmd==='ephoto1'){const t=args.slice(1).join(' ');if(!t){await reply('.ephoto Da Licco');continue}
    try{const r=await axios.get(`https://image.pollinations.ai/prompt/${encodeURIComponent('neon text "'+t+'"')}?width=1024&height=512&model=flux&nologo=true`,{responseType:'arraybuffer',timeout:90000});
@@ -371,9 +396,22 @@ app.post('/clear',async(req,res)=>{await clearSession(String(req.body.number||''
 app.get('/sessions',(req,res)=>res.json({count:sessions.size,sessions:[...sessions.keys()]}));
 app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 app.listen(PORT,()=>console.log(`Da-licco MD on ${PORT}`));
-async function autoStartAll(){await fs.ensureDir(SESSION_DIR);
- const folders=fs.readdirSync(SESSION_DIR).filter(f=>{try{return fs.statSync(path.join(SESSION_DIR,f)).isDirectory()&&fs.existsSync(path.join(SESSION_DIR,f,'creds.json'))}catch{return false}});
- console.log('Auto-start',folders);for(const num of folders){await startBot(num).catch(e=>console.log(e.message));await new Promise(r=>setTimeout(r,1000))}}
-autoStartAll();
+async function autoStartAll(){
+ await fs.ensureDir(SESSION_DIR);
+ console.log('SESSION_DIR:',SESSION_DIR);
+ const folders=fs.readdirSync(SESSION_DIR).filter(f=>{
+  if(!/^\d{7,15}$/.test(f))return false;
+  try{
+   const creds=JSON.parse(fs.readFileSync(path.join(SESSION_DIR,f,'creds.json'),'utf8'));
+   return creds.registered===true;
+  }catch{return false}
+ });
+ console.log('Auto-start',folders);
+ for(const num of folders){
+  await startBot(num).catch(e=>console.log('Auto-start fail',num,e.message));
+  await new Promise(r=>setTimeout(r,3000));
+ }
+}
 process.on('unhandledRejection',e=>console.log(e?.message||e));
-process.on('uncaughtException',e=>console.log(e.message)); 
+process.on('uncaughtException',e=>console.log(e.message));
+autoStartAll().catch(e=>console.log('autoStartAll error:',e.message)); 

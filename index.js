@@ -154,7 +154,7 @@ const MENU=`╭━━━━━━━━━━━━━━━━╮
 │ .𝗴𝗮𝗹𝗮𝘅𝘆 .𝗳𝗶𝗿𝗲 .𝗸𝗶𝗻𝗴
 ╰──────────╯
 
-╭─ 🔍 𝗦𝗘𝗔𝗥𝗖𝗛 ──╮
+╭─🔍 𝗦𝗘𝗔𝗥𝗖𝗛 ──╮
 │ .𝗺𝗼𝘃𝗶𝗲 .𝗹𝘆𝗿𝗶𝗰𝘀 .𝗴𝗼𝗼𝗴𝗹𝗲
 │ .𝘀𝗲𝗮𝗿𝗰𝗵
 ╰──────────╯
@@ -284,7 +284,18 @@ async function startBot(number){
   if(cmd==='wake'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}global.sleepingBots.delete(number);await reply('☀️ Awake');continue}
   if(global.sleepingBots.has(number))continue;
   if(['sudo','addsudo','delsudo','removesudo','setsudo'].includes(cmd)&&!isOwner){await reply('❌ Only real owner can change sudo');continue}
-  await sock.sendMessage(from,{react:{text:{menu:'📜',ping:'🏓',pair:'🔐',paircode:'🔐',licco:'🫈',news:'📰',grammar:'✍️',heist:'🎭',bal:'💰',repo:'💻'}[cmd]||'🔥',key:m.key}}).catch(()=>{});
+  await sock.sendMessage(from,{react:{text:{menu:'📜',ping:'🏓',pair:'🔐',paircode:'🔐',licco:'🫈',news:'📰',grammar:'✍️',heist:'🎭',bal:'💰',repo:'💻',owner:'👑'}[cmd]||'🔥',key:m.key}}).catch(()=>{});
+  if(cmd==='owner'){
+   const caption=`╭─「 DA-LICCO MD 👑 」\n│ 👑 *OWNER*\n│ 👤 Da Licco Sakhile\n│ 🆔 Tag: dalicco_sakhile1\n│ 📱 +${OWNER}\n│ 🌐 ${SITE}\n│ 💻 github.com/DaliccoSakhile09/Da-Licco-MD\n╰────────────────\n> Powered by Da Licco Sakhile`;
+   try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption},{quoted:m})}
+   catch{await reply(caption)}
+   await sock.sendMessage(from,{contacts:{displayName:'Da Licco Sakhile',contacts:[{vcard:`BEGIN:VCARD\nVERSION:3.0\nFN:Da Licco Sakhile\nTEL;type=CELL;type=VOICE;waid=${OWNER}:+${OWNER}\nEND:VCARD`}]}},{quoted:m}).catch(()=>{});
+   continue}
+  if(cmd==='ownercat'||cmd==='ownermenu'){
+   const cat=commands.get('owner');
+   if(cat&&cat.execute){try{await cat.execute({sock,from,m,reply,args,arg,command:cmd,body:text,OWNER,isOwner:isSudo,realOwner:isOwner,isSudo,senderId,senderNum,downloadContentFromMessage,commands,MENU,settings,askAI,askSearch})}catch{await reply('Weak connection, try again later')}}
+   else await reply('❌ Owner category not found');
+   continue}
   if(cmd==='pair'||cmd==='paircode'){
    let pairNum=String(args[1]||'').replace(/[^0-9]/g,'');
    if(!pairNum){await reply(`╭─「 DA-LICCO MD 👑 」\n│ 🔐 *PAIR BOT*\n│ 📱 Usage: .pair 27786436908\n│ 🌍 All countries supported\n│ 🌐 Site:\n│ ${SITE}\n╰────────────────\n> Powered by Da Licco Sakhile`);continue}
@@ -344,7 +355,7 @@ async function startBot(number){
    const s=['🍒','🍋','🔔','💎','7️⃣','🚛','👑'],a=s[Math.floor(Math.random()*7)],b=s[Math.floor(Math.random()*7)],c=s[Math.floor(Math.random()*7)];
    eco[senderId].coins+=a===b&&b===c?bet*5:(a===b||b===c||a===c?bet*2:-bet);saveJson('economy.json',eco);
    await reply(`🎰 ${a}|${b}|${c}\n💼 R${eco[senderId].coins}`);continue}
-  const known=['menu','ping','alive','uptime','repo','sc','script','source','owner','botimage','botpic','botimg','antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban','resetwarn','unwarn','delstatus','tagall','kick','sticker','google','search','g','imagine','draw','img','fb','facebook','ig','insta','instagram','tt','tiktok','ephoto','ephoto1','mode','pair','paircode','licco','clearai','news','grammar','correct','sleep','wake','heist','rob','steal','balance','bal','coins','money','daily','haul','taxi','slots','slot','myid'];
+  const known=['menu','ping','alive','uptime','repo','sc','script','source','owner','ownercat','ownermenu','botimage','botpic','botimg','antilink','antidelete','autoviewstatus','autoreact','antibot','autoread','alwaysonline','anticrash','antigcban','resetwarn','unwarn','delstatus','tagall','kick','sticker','google','search','g','imagine','draw','img','fb','facebook','ig','insta','instagram','tt','tiktok','ephoto','ephoto1','mode','pair','paircode','licco','clearai','news','grammar','correct','sleep','wake','heist','rob','steal','balance','bal','coins','money','daily','haul','taxi','slots','slot','myid'];
   if(!commands.has(cmd)&&!known.includes(cmd)){await reply(`❌ *.${cmd}* not found, .menu`);continue}
   const plugin=commands.get(cmd);
   if(plugin){try{await plugin.execute({sock,from,m,reply,args,arg,command:cmd,body:text,OWNER,isOwner:isSudo,realOwner:isOwner,isSudo,senderId,senderNum,downloadContentFromMessage,commands,MENU,settings,askAI,askSearch})}catch(e){await reply('Weak connection, try again later')}continue}
@@ -365,7 +376,6 @@ async function startBot(number){
    try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption},{quoted:m})}
    catch{await reply(caption)}
    continue}
-  if(cmd==='owner'){await reply(`👑 Da Licco Sakhile\nhttps://wa.me/${OWNER}`);continue}
   if(['botimage','botpic','botimg'].includes(cmd)){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:'🤖 *DA-LICCO MD*'},{quoted:m})}catch(e){await reply('Weak connection, try again later')}continue}
   if(cmd==='antilink'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}
    if(!arg){await reply(`Antilink: ${settings.antilink?'ON':'OFF'} (${settings.antilinkAction})\n.antilink warn/kick/off`);continue}
@@ -439,4 +449,4 @@ async function autoStartAll(){
 }
 process.on('unhandledRejection',e=>console.log(e?.message||e));
 process.on('uncaughtException',e=>console.log(e.message));
-autoStartAll().catch(e=>console.log('autoStartAll error:',e.message)); 
+autoStartAll().catch(e=>console.log('autoStartAll error:',e.message));

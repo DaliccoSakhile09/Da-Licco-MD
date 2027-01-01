@@ -1,43 +1,32 @@
-module.exports = {
-  name: 'jid',
-  alias: ['getjid', 'getid', 'id'],
-  async execute({ sock, from, m, reply, args, body }) {
-    const ctx = m.message?.extendedTextMessage?.contextInfo;
-    const quotedParticipant = ctx?.participant;
-    const mentioned = ctx?.mentionedJid?.[0];
-    
-    // Get number from text: .jid 27786436908 or .jid @27786436908
-    const rawArg = body.replace(/^\.jid\s*/i, '').replace(/^\.getjid\s*/i, '').replace(/^\.id\s*/i, '').trim().replace(/[^0-9]/g, '');
-
-    let targetJid = null;
-    let label = '';
-
-    if (quotedParticipant) {
-      // 1. You REPLIED to someone
-      targetJid = quotedParticipant;
-      label = 'Replied User';
-    } else if (mentioned) {
-      // 2. You MENTIONED someone
-      targetJid = mentioned;
-      label = 'Mentioned User';
-    } else if (rawArg && rawArg.length >= 7) {
-      // 3. You TYPED a number
-      let num = rawArg;
-      if (num.startsWith('0')) num = '27' + num.slice(1); // SA 0 -> 27
-      targetJid = num + '@s.whatsapp.net';
-      label = 'Typed Number';
-    } else {
-      // 4. Fallback - yourself / chat
-      if (from.endsWith('@g.us')) {
-        // In group, give group JID + your JID
-        return reply(`👥 *JID INFO*\n\n📍 Group JID:\n${from}\n\n👤 Your JID:\n${m.key.participant || m.key.remoteJid}\n\n💡 Usage:\n.jid - your jid\n.jid @someone - their jid\nReply to someone + .jid - their jid\n.jid 27786436908 - jid for that number`);
-      }
-      targetJid = m.key.participant || m.key.remoteJid;
-      label = 'Your';
-    }
-
-    const numberOnly = targetJid.split('@')[0];
-
-    await reply(`🆔 *JID INFO*\n\n📌 Type: ${label}\n👤 Number: +${numberOnly}\n🆔 JID: ${targetJid}\n\n> Powered by Da Licco 👑`);
+module.exports={
+ name:'jid',
+ alias:['getjid','getid','id'],
+ category:'tools',
+ desc:'Get JID',
+ async execute({from,m,reply,args}){
+  const ctx=m.message?.extendedTextMessage?.contextInfo;
+  const mentioned=ctx?.mentionedJid?.[0];
+  const quoted=ctx?.participant;
+  let raw=String(args[1]||'').replace(/[^0-9]/g,'');
+  let target=null,label='';
+  if(mentioned){target=mentioned;label='Mentioned User'}
+  else if(quoted){target=quoted;label='Replied User'}
+  else if(raw.length>=7){
+   if(raw.startsWith('0'))raw='27'+raw.slice(1);
+   target=raw+'@s.whatsapp.net';label='Typed Number';
+  }else if(from.endsWith('@g.us')){
+   const you=m.key.participantAlt||m.key.participant||from;
+   return reply(`╭─「 DA-LICCO MD 👑 」\n│ 🆔 *JID INFO*\n│ 👥 Group:\n│ ${from}\n│ 👤 You:\n│ ${you}\n│ 💡 .jid @user\n│ 💡 .jid 27786436908\n╰────────────────\n> Powered by Da Licco Sakhile`);
+  }else{
+   target=m.key.remoteJidAlt||m.key.participantAlt||m.key.participant||from;
+   label='Your';
   }
+  const isLid=target.endsWith('@lid');
+  const isGroup=target.endsWith('@g.us');
+  const idOnly=target.split('@')[0].split(':')[0];
+  const alt=!mentioned&&quoted?ctx?.participantAlt:null;
+  await reply(
+`╭─「 DA-LICCO MD 👑 」\n│ 🆔 *JID INFO*\n│ 📌 Type: ${label}\n│ ${isGroup?'👥 Group ID':isLid?'🔒 LID':'📱 Number'}: ${isLid||isGroup?idOnly:'+'+idOnly}\n│ 🆔 JID:\n│ ${target}${alt?`\n│ 📱 Real JID:\n│ ${alt}`:''}\n╰────────────────\n> Powered by Da Licco Sakhile`
+  );
+ }
 };

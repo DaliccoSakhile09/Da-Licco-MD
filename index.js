@@ -1,6 +1,6 @@
 if(!global.crypto)global.crypto=require('crypto').webcrypto;
 const express=require('express'),fs=require('fs-extra'),path=require('path'),pino=require('pino'),axios=require('axios');
-const{default:makeWASocket,useMultiFileAuthState,DisconnectReason,Browsers,fetchLatestBaileysVersion,downloadContentFromMessage}=require('@whiskeysockets/baileys');
+const{default:makeWASocket,useMultiFileAuthState,DisconnectReason,Browsers,fetchLatestBaileysVersion,downloadContentFromMessage,proto,generateWAMessageFromContent}=require('@whiskeysockets/baileys');
 const app=express();app.use(express.json());app.use(express.static('public'));
 const PORT=process.env.PORT||3000,OWNER=process.env.OWNER_NUMBER||"27786436908",SITE="https://da-licco-md.up.railway.app";
 const BOT_IMAGE_PATH=path.join(__dirname,'IMG-20261116-WA0069.jpg'),SESSION_DIR=process.env.SESSION_DIR||path.join(__dirname,'sessions');
@@ -159,7 +159,7 @@ const MENU=`╭━━━━━━━━━━━━━━━━╮
 │ .𝘀𝗲𝗮𝗿𝗰𝗵
 ╰──────────╯
 
-> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪ𝗰𝗰𝗼 👑`;
+>ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴅᴀ-ʟɪ𝗰𝗰𝗼 👑`;
 async function sendConnectToBot(sock,number){
  const caption=`✅ *DA-LICCO MD CONNECTED*\n\n👑 Owner: Da Licco Sakhile\n🤖 Bot: +${number}\n🕒 ${new Date().toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})}\n\nType *.menu* / *.ping*\n\n📢 Channels:\nhttps://whatsapp.com/channel/${CHANNEL_CODES[0]}\nhttps://whatsapp.com/channel/${CHANNEL_CODES[1]}`;
  const pn=number+'@s.whatsapp.net',clean=sock.user?.id?sock.user.id.split(':')[0].split('@')[0]+'@s.whatsapp.net':null,lid=sock.user?.lid?sock.user.lid.split(':')[0].split('@')[0]+'@lid':null;
@@ -284,19 +284,31 @@ async function startBot(number){
   if(cmd==='wake'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}global.sleepingBots.delete(number);await reply('☀️ Awake');continue}
   if(global.sleepingBots.has(number))continue;
   if(['sudo','addsudo','delsudo','removesudo','setsudo'].includes(cmd)&&!isOwner){await reply('❌ Only real owner can change sudo');continue}
-  await sock.sendMessage(from,{react:{text:{menu:'📜',ping:'🏓',pair:'🔐',paircode:'🔐',licco:'🫈',news:'📰',grammar:'✍️',heist:'🎭',bal:'💰'}[cmd]||'🔥',key:m.key}}).catch(()=>{});
+  await sock.sendMessage(from,{react:{text:{menu:'📜',ping:'🏓',pair:'🔐',paircode:'🔐',licco:'🫈',news:'📰',grammar:'✍️',heist:'🎭',bal:'💰',repo:'💻'}[cmd]||'🔥',key:m.key}}).catch(()=>{});
   if(cmd==='pair'||cmd==='paircode'){
    let pairNum=String(args[1]||'').replace(/[^0-9]/g,'');
-   if(!pairNum){await reply(`📱 *PAIR*\n.pair 27786436908\n\n🌐 ${SITE}`);continue}
-   if(pairNum.length<7||pairNum.length>15){await reply(`❌ Wrong number\n🌐 ${SITE}`);continue}
-   await reply(`⏳ Generating code for +${pairNum}...`);
+   if(!pairNum){await reply(`╭─「 DA-LICCO MD 👑 」\n│ 🔐 *PAIR BOT*\n│ 📱 Usage: .pair 27786436908\n│ 🌍 All countries supported\n│ 🌐 Site:\n│ ${SITE}\n╰────────────────\n> Powered by Da Licco Sakhile`);continue}
+   if(pairNum.length<7||pairNum.length>15){await reply(`╭─「 DA-LICCO MD 👑 」\n│ ❌ *WRONG NUMBER*\n│ 📱 Use country code\n│ Example: .pair 27786436908\n╰────────────────\n> Type .pair for help`);continue}
+   await reply(`╭─「 DA-LICCO MD 👑 」\n│ ⏳ *GENERATING CODE...*\n│ 📱 +${pairNum}\n│ 🔐 Please wait\n╰────────────────\n> Powered by Da Licco Sakhile`);
    try{let pairSock=sessions.get(pairNum);if(pairSock&&pairSock.ws?.readyState===3){sessions.delete(pairNum);pairSock=null}
     if(!pairSock)pairSock=await startBot(pairNum);
-    if(pairSock.authState.creds.registered&&pairSock.user?.id){await reply(`✅ +${pairNum} already linked`);continue}
+    if(pairSock.authState.creds.registered&&pairSock.user?.id){await reply(`╭─「 DA-LICCO MD 👑 」\n│ ✅ *ALREADY LINKED*\n│ 📱 +${pairNum}\n│ 🟢 Status: Online\n╰────────────────\n> Type .menu to start`);continue}
     await waitForSocketReady(pairSock);await new Promise(r=>setTimeout(r,2000));
     const code=await pairSock.requestPairingCode(pairNum),nice=code?.match(/.{1,4}/g)?.join('-')||code;
-    await reply(`🔐 *PAIRING CODE*\n📱 +${pairNum}\n🔑 *${nice}*\n\nLinked Devices > Link with phone number\n⏰ 60 seconds`);
-   }catch(e){await reply(`❌ *Pair failed*\n🌐 Try site:\n${SITE}\n📱 +${pairNum}`)}
+    const pairText=`╭─「 DA-LICCO MD 👑 」\n│ 🔐 *PAIRING CODE*\n│ 📱 +${pairNum}\n│ 🔑 Code: *${nice}*\n│ ⏰ Expires: 60 seconds\n│\n│ WhatsApp > Linked Devices\n│ > Link with phone number\n╰────────────────\n> Powered by Da Licco Sakhile`;
+    try{
+     const msg=generateWAMessageFromContent(from,{
+      viewOnceMessage:{message:{interactiveMessage:proto.Message.InteractiveMessage.create({
+       body:proto.Message.InteractiveMessage.Body.create({text:pairText}),
+       footer:proto.Message.InteractiveMessage.Footer.create({text:'DA-LICCO MD 👑'}),
+       nativeFlowMessage:proto.Message.InteractiveMessage.NativeFlowMessage.create({
+        buttons:[{name:'cta_copy',buttonParamsJson:JSON.stringify({display_text:'📋 Copy Code',copy_code:nice.replace(/-/g,'')})}]
+       })
+      })}}
+     },{quoted:m});
+     await sock.relayMessage(from,msg.message,{messageId:msg.key.id});
+    }catch{await reply(pairText)}
+   }catch(e){await reply(`╭─「 DA-LICCO MD 👑 」\n│ ❌ *PAIR FAILED*\n│ 📱 +${pairNum}\n│ 🌐 Try site:\n│ ${SITE}\n╰────────────────\n> Powered by Da Licco Sakhile`)}
    continue}
   if(cmd==='mode'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}let md=loadJson('mode.json',{mode:'public'});
    if(arg==='private'||arg==='public'){md.mode=arg;saveJson('mode.json',md)}await reply('Mode: '+md.mode.toUpperCase());continue}
@@ -348,7 +360,11 @@ async function startBot(number){
    const ms=Date.now()-s,up=Math.floor(process.uptime());
    const d=Math.floor(up/86400),h=Math.floor(up%86400/3600),min=Math.floor(up%3600/60);
    await sock.sendMessage(from,{text:`╭─「 DA-LICCO MD 👑 」\n│ 🤖 I'm Alive!\n│ ⚡ Ping: ${ms} ms\n│ ⏱️ Uptime: ${d}d ${h}h ${min}m\n│ 🆔 Tag: dalicco_sakhile1\n╰────────────────\n> Type .menu to start`,edit:sent.key}).catch(()=>{});continue}
-  if(['repo','sc','script','source'].includes(cmd)){await reply('💻 https://github.com/DaliccoSakhile09/Da-Licco-MD');continue}
+  if(['repo','sc','script','source'].includes(cmd)){
+   const caption=`╭─「 DA-LICCO MD 👑 」\n│ 💻 *REPO*\n│ 👑 Owner: Da Licco Sakhile\n│ 🆔 Tag: dalicco_sakhile1\n│ 📱 Number: +${OWNER}\n│ 💻 Platform: Linux\n│ 📦 Version: v2.0.0\n│ 🌐 Site: ${SITE}\n│ 🔗 GitHub:\n│ github.com/DaliccoSakhile09/Da-Licco-MD\n╰────────────────\n> Powered by Da Licco Sakhile`;
+   try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption},{quoted:m})}
+   catch{await reply(caption)}
+   continue}
   if(cmd==='owner'){await reply(`👑 Da Licco Sakhile\nhttps://wa.me/${OWNER}`);continue}
   if(['botimage','botpic','botimg'].includes(cmd)){try{await sock.sendMessage(from,{image:fs.readFileSync(BOT_IMAGE_PATH),caption:'🤖 *DA-LICCO MD*'},{quoted:m})}catch(e){await reply('Weak connection, try again later')}continue}
   if(cmd==='antilink'){if(!isSudo){await reply('❌ Owner/Sudo only');continue}
